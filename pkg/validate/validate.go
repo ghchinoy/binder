@@ -16,6 +16,7 @@ package validate
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -119,6 +120,14 @@ func Bundle(root string, codec okf.Codec, spec okf.SpecVersion) (*Result, error)
 	}
 	result.Findings = append(result.Findings, symlinkAdvisories...)
 
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return nil, err
+	}
+	if evalRoot, serr := filepath.EvalSymlinks(absRoot); serr == nil {
+		absRoot = evalRoot
+	}
+
 	for _, rel := range files {
 		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 		if err != nil {
@@ -126,7 +135,7 @@ func Bundle(root string, codec okf.Codec, spec okf.SpecVersion) (*Result, error)
 		}
 		if codec.IsReservedFile(rel) {
 			result.NumReserved++
-			result.Findings = append(result.Findings, validateReservedFile(rel, raw, codec)...)
+			result.Findings = append(result.Findings, validateReservedFile(absRoot, rel, raw, codec)...)
 			continue
 		}
 
@@ -183,8 +192,10 @@ func Bundle(root string, codec okf.Codec, spec okf.SpecVersion) (*Result, error)
 		}
 
 		result.NumConcepts++
-		// Trust well-formedness is advisory only; never a rejection reason.
+		// Trust well-formedness and §6.2 path-field resolution are advisory only;
+		// never a rejection reason (§11).
 		result.Findings = append(result.Findings, okfrules.ValidateTrust(c, effectiveSpec)...)
+		result.Findings = append(result.Findings, validatePathFields(absRoot, c, !v03Mode)...)
 	}
 	return result, nil
 }
@@ -206,26 +217,44 @@ func detectRootVersion(root string, codec okf.Codec) okf.SpecVersion {
 	return ""
 }
 
-var logDateHeadingRE = regexp.MustCompile(`^##[ \t]+(.+?)[ \t]*$`)
+var (
+	logDateHeadingRE = regexp.MustCompile(`^##[ \t]+(.+?)[ \t]*$`)
+	spdxExprRE       = regexp.MustCompile(`^[A-Za-z0-9.+-]+( (AND|OR|WITH) [A-Za-z0-9.+-]+)*$`)
+	uriSchemeRE      = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*:`)
+)
 
 // validateReservedFile validates reserved index.md (§8, §8.1) and log.md (§9)
 // conformance rules per spec §11.1 item 2 (issue #94):
-//   - Root index.md MAY have frontmatter; when present, it MUST parse as a YAML mapping.
+//   - Root index.md MAY have frontmatter; when present, it MUST parse as a YAML mapping,
+//     and license (when present) SHOULD be an SPDX expression or an existing bundle file (§8.1).
 //   - Subdirectory index.md MUST NOT have frontmatter (§8).
-//   - log.md MUST NOT have frontmatter (§9), and its ## date headings MUST use YYYY-MM-DD.
-func validateReservedFile(rel string, raw []byte, codec okf.Codec) []okfrules.Finding {
+//   - log.md MUST NOT have frontmatter (§9), its ## date headings MUST use YYYY-MM-DD,
+//     and entries SHOULD be ordered newest-first (§9).
+func validateReservedFile(absRoot, rel string, raw []byte, codec okf.Codec) []okfrules.Finding {
 	var out []okfrules.Finding
 	base := path.Base(rel)
 
 	if base == "index.md" {
 		if rel == "index.md" {
 			if hasFrontmatterFence(raw) {
-				if _, err := codec.ParseConcept(rel, raw); err != nil {
+				c, err := codec.ParseConcept(rel, raw)
+				if err != nil {
 					out = append(out, okfrules.Finding{
 						ConceptID: rel,
 						Severity:  okfrules.SeverityError,
 						Message:   "root index.md frontmatter failed to parse (spec §8.1/§11.1): " + err.Error(),
 					})
+				} else if c != nil && c.Frontmatter != nil {
+					if rawLic, ok := c.Frontmatter.Get("license"); ok && rawLic != nil {
+						lic := strings.TrimSpace(okfrules.AsString(rawLic))
+						if lic != "" && !spdxExprRE.MatchString(lic) && !pathFieldResolves(absRoot, rel, lic, false) {
+							out = append(out, okfrules.Finding{
+								ConceptID: rel,
+								Severity:  okfrules.SeverityAdvisory,
+								Message:   fmt.Sprintf("root index.md license %q is not an SPDX expression or an existing file in the bundle (spec §8.1)", lic),
+							})
+						}
+					}
 				}
 			}
 			return out
@@ -250,6 +279,7 @@ func validateReservedFile(rel string, raw []byte, codec okf.Codec) []okfrules.Fi
 		}
 		text := strings.TrimPrefix(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\uFEFF")
 		inFence := false
+		var prevDate string
 		for _, line := range strings.Split(text, "\n") {
 			trimmed := strings.TrimSpace(line)
 			if strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~") {
@@ -270,10 +300,105 @@ func validateReservedFile(rel string, raw []byte, codec okf.Codec) []okfrules.Fi
 					Severity:  okfrules.SeverityError,
 					Message:   fmt.Sprintf("log.md date heading %q does not use ISO 8601 YYYY-MM-DD form (spec §9/§11.1)", heading),
 				})
+				continue
+			}
+			if prevDate != "" && heading > prevDate {
+				out = append(out, okfrules.Finding{
+					ConceptID: rel,
+					Severity:  okfrules.SeverityAdvisory,
+					Message:   fmt.Sprintf("log.md date headings should be newest-first (spec §9): %s follows %s", heading, prevDate),
+				})
+			}
+			prevDate = heading
+		}
+	}
+	return out
+}
+
+// validatePathFields checks OKF §6.2 path fields on a concept (resource,
+// superseded_by, computation, sources[].resource, executor.resource,
+// attester.resource), emitting advisories when a non-URI path does not resolve
+// to an existing file inside the bundle root (parity with upstream W116).
+func validatePathFields(absRoot string, c *okf.Concept, allowV02Fallback bool) []okfrules.Finding {
+	if c == nil || c.Frontmatter == nil {
+		return nil
+	}
+	var out []okfrules.Finding
+	check := func(field, raw string) {
+		val := strings.TrimSpace(raw)
+		if val == "" || strings.HasPrefix(val, "#") || uriSchemeRE.MatchString(val) {
+			return
+		}
+		if !pathFieldResolves(absRoot, c.RelPath, val, allowV02Fallback) {
+			out = append(out, okfrules.Finding{
+				ConceptID: c.ID,
+				Severity:  okfrules.SeverityAdvisory,
+				Message:   fmt.Sprintf("%s %q does not resolve to a file in the bundle (spec §6.2)", field, val),
+			})
+		}
+	}
+
+	for _, k := range []string{"resource", "superseded_by", "computation"} {
+		if v, ok := c.Frontmatter.Get(k); ok && v != nil {
+			check(k, okfrules.AsString(v))
+		}
+	}
+	for i, s := range c.Trust.Sources {
+		check(fmt.Sprintf("sources[%d].resource", i), s.Resource)
+	}
+	for _, k := range []string{"executor", "attester"} {
+		if v, ok := c.Frontmatter.Get(k); ok && v != nil {
+			if m, ok := v.(map[string]any); ok {
+				check(k+".resource", okfrules.AsString(m["resource"]))
+			} else if om, ok := v.(*okf.OrderedMap); ok {
+				if rv, rok := om.Get("resource"); rok {
+					check(k+".resource", okfrules.AsString(rv))
+				}
 			}
 		}
 	}
 	return out
+}
+
+func pathFieldResolves(absRoot, declRel, target string, allowV02Fallback bool) bool {
+	t := target
+	if idx := strings.IndexByte(t, '#'); idx >= 0 {
+		t = t[:idx]
+	}
+	if t == "" {
+		return true
+	}
+	if unescaped, err := url.PathUnescape(t); err == nil {
+		t = unescaped
+	}
+	tryRel := func(rel string) bool {
+		cleaned := path.Clean(rel)
+		if cleaned == "" || cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") {
+			return false
+		}
+		full := filepath.Join(absRoot, filepath.FromSlash(cleaned))
+		resolved, err := filepath.EvalSymlinks(full)
+		if err != nil {
+			return false
+		}
+		relToRoot, err := filepath.Rel(absRoot, resolved)
+		if err != nil || relToRoot == ".." || strings.HasPrefix(relToRoot, ".."+string(filepath.Separator)) {
+			return false
+		}
+		_, err = os.Stat(resolved)
+		return err == nil
+	}
+
+	if strings.HasPrefix(t, "/") {
+		return tryRel(strings.TrimPrefix(t, "/"))
+	}
+	if tryRel(path.Join(path.Dir(declRel), t)) {
+		return true
+	}
+	if allowV02Fallback {
+		return tryRel(t)
+	}
+	return false
 }
 
 func hasFrontmatterFence(raw []byte) bool {

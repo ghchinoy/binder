@@ -10,6 +10,7 @@ package okfrules
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -367,7 +368,65 @@ func ValidateTrust(c *okf.Concept, v okf.SpecVersion) []Finding {
 		validateAttestedComputation(c, add)
 	}
 
+	// Body footnote provenance checks (§5.1, parity with upstream validate.py W108):
+	// every [^label] in prose (outside fenced code blocks and inline code) should
+	// match a sources[].id entry on the same concept.
+	validateFootnotes(c, add)
+
 	return out
+}
+
+var (
+	footnoteLabelRE = regexp.MustCompile(`\[\^([^\]\s]+)\]`)
+	inlineCodeRE    = regexp.MustCompile("`[^`]*`")
+)
+
+func validateFootnotes(c *okf.Concept, add func(string)) {
+	if strings.TrimSpace(c.Body) == "" {
+		return
+	}
+	sourceIDs := make(map[string]bool, len(c.Trust.Sources))
+	for _, s := range c.Trust.Sources {
+		if id := strings.TrimSpace(s.ID); id != "" {
+			sourceIDs[id] = true
+		}
+	}
+	reported := map[string]bool{}
+	lines := strings.Split(strings.ReplaceAll(c.Body, "\r\n", "\n"), "\n")
+	inFence := false
+	fenceChar := byte(0)
+	fenceLen := 0
+	for _, line := range lines {
+		trimmed := strings.TrimLeft(line, " \t")
+		if len(trimmed) >= 3 && (trimmed[0] == '`' || trimmed[0] == '~') {
+			ch := trimmed[0]
+			n := 0
+			for n < len(trimmed) && trimmed[n] == ch {
+				n++
+			}
+			if !inFence {
+				inFence = true
+				fenceChar = ch
+				fenceLen = n
+				continue
+			}
+			if ch == fenceChar && n >= fenceLen && strings.TrimSpace(trimmed[n:]) == "" {
+				inFence = false
+				continue
+			}
+		}
+		if inFence {
+			continue
+		}
+		prose := inlineCodeRE.ReplaceAllString(line, "")
+		for _, m := range footnoteLabelRE.FindAllStringSubmatch(prose, -1) {
+			label := m[1]
+			if !sourceIDs[label] && !reported[label] {
+				reported[label] = true
+				add(fmt.Sprintf("footnote [^%s] has no sources entry with that id (spec §5.1)", label))
+			}
+		}
+	}
 }
 
 func validateAttestedComputation(c *okf.Concept, add func(string)) {

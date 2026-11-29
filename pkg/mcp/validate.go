@@ -6,7 +6,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/ghchinoy/binder/pkg/binder"
-	"github.com/ghchinoy/binder/pkg/okf"
 )
 
 // validateInput mirrors `binder validate` flags 1:1 (design §Tool surface).
@@ -23,13 +22,12 @@ type validateInput struct {
 func registerValidate(s *mcp.Server, d *deps) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "validate",
-		Description: "Check an OKF v0.2 bundle for hard conformance (spec §11). Returns the " +
+		Description: "Check an OKF v0.3 / v0.2 bundle for hard conformance (spec §11). Returns the " +
 			"binder.report/v1 validate payload (identical to `binder validate --json`); " +
 			"non-conformance is reported IN the payload, not as a tool error.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in validateInput) (*mcp.CallToolResult, any, error) {
 		res, err := d.svc.Validate(ctx, binder.ValidateRequest{
 			Bundle:  in.Bundle,
-			Spec:    okf.DefaultSpecVersion,
 			Version: d.version,
 		})
 		if err != nil {

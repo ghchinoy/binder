@@ -300,6 +300,26 @@ func TestV03ValidateTrustAttestedSupersededSourcesAndActors(t *testing.T) {
 	if got := ValidateTrust(goodAttC, SpecV03); len(got) != 0 {
 		t.Errorf("valid Attested Computation produced unexpected advisories: %v", got)
 	}
+
+	// Body footnote provenance checks (§5.1, parity with upstream W108):
+	// unmatched prose footnote advises; matching sources[].id, fenced code, and
+	// inline code spans do not trigger false positives.
+	fnFM := fmFrom("type", "Metric", "sources", []any{
+		map[string]any{"id": "rev-policy", "resource": "https://example.com/policy"},
+	})
+	fnC := &okf.Concept{
+		ID:          "m/fn",
+		Type:        "Metric",
+		Frontmatter: fnFM,
+		Body: "Recognized revenue [^rev-policy] with typo [^missing-src] and inline `[^code-ignored]`.\n\n" +
+			"```markdown\n[^fenced-ignored]\n```\n\n" +
+			"[^rev-policy]: Revenue policy\n",
+		Trust: ProjectTrust(fnFM, "Metric"),
+	}
+	fnFindings := ValidateTrust(fnC, SpecV03)
+	if len(fnFindings) != 1 || !contains(fnFindings[0].Message, "[^missing-src]") {
+		t.Errorf("footnote findings = %+v, want exactly 1 advisory for [^missing-src]", fnFindings)
+	}
 }
 
 func TestValidateTrustShapeAdvisories(t *testing.T) {

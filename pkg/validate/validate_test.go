@@ -218,6 +218,77 @@ func TestReservedStructureChecked(t *testing.T) {
 			t.Errorf("expected 1 symlink-escape advisory, got %v", res.Advisories())
 		}
 	})
+
+	t.Run("root index.md license SPDX or bundle file (§8.1, W116)", func(t *testing.T) {
+		// Valid SPDX expression -> 0 advisories.
+		okSPDX := writeBundle(t, map[string]string{
+			"index.md": "---\nokf_version: \"0.3\"\nlicense: Apache-2.0\n---\n",
+			"a.md":     "---\ntype: Note\n---\nBody\n",
+		})
+		res, err := validate.Bundle(okSPDX, native.New(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Advisories()) != 0 {
+			t.Errorf("valid SPDX license produced advisories: %v", res.Advisories())
+		}
+
+		// Valid bundle-relative license file -> 0 advisories.
+		okFile := writeBundle(t, map[string]string{
+			"index.md":    "---\nokf_version: \"0.3\"\nlicense: LICENSE.txt\n---\n",
+			"LICENSE.txt": "Custom terms\n",
+			"a.md":        "---\ntype: Note\n---\nBody\n",
+		})
+		res, err = validate.Bundle(okFile, native.New(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Advisories()) != 0 {
+			t.Errorf("existing bundle license file produced advisories: %v", res.Advisories())
+		}
+
+		// Invalid prose / missing file -> 1 advisory (still conformant).
+		badLic := writeBundle(t, map[string]string{
+			"index.md": "---\nokf_version: \"0.3\"\nlicense: \"MIT License (custom prose)\"\n---\n",
+			"a.md":     "---\ntype: Note\n---\nBody\n",
+		})
+		res, err = validate.Bundle(badLic, native.New(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res.Conformant() || len(res.Advisories()) != 1 {
+			t.Errorf("bad license: conformant=%v advisories=%v, want conformant + 1 advisory", res.Conformant(), res.Advisories())
+		}
+	})
+
+	t.Run("log.md newest-first ordering advisory (§9, W118)", func(t *testing.T) {
+		dir := writeBundle(t, map[string]string{
+			"index.md": "---\nokf_version: \"0.3\"\n---\n",
+			"log.md":   "# Log\n\n## 2026-08-01\n- Older\n\n## 2026-09-01\n- Newer out of order\n",
+			"a.md":     "---\ntype: Note\n---\nBody\n",
+		})
+		res, err := validate.Bundle(dir, native.New(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res.Conformant() || len(res.Advisories()) != 1 {
+			t.Errorf("out-of-order log.md: conformant=%v advisories=%v, want conformant + 1 advisory", res.Conformant(), res.Advisories())
+		}
+	})
+
+	t.Run("broken path fields advise in v0.3 (§6.2, W116)", func(t *testing.T) {
+		dir := writeBundle(t, map[string]string{
+			"index.md": "---\nokf_version: \"0.3\"\n---\n",
+			"a.md":     "---\ntype: Metric\nstatus: deprecated\nsuperseded_by: /missing/new.md\nsources:\n  - id: s1\n    resource: /missing/source.md\n  - id: s2\n    resource: https://example.com/ok\n---\nBody [^s1]\n",
+		})
+		res, err := validate.Bundle(dir, native.New(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res.Conformant() || len(res.Advisories()) != 2 {
+			t.Errorf("broken path fields: conformant=%v advisories=%v, want conformant + 2 advisories", res.Conformant(), res.Advisories())
+		}
+	})
 }
 
 func TestValidateNeverRejectsOptional(t *testing.T) {

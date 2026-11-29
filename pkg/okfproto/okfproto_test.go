@@ -124,8 +124,8 @@ func TestFromDescriptorSetProducesConformantGraphAndSpannerProjection(t *testing
 	if err != nil {
 		t.Fatalf("validate.Bundle() returned unexpected error: %v", err)
 	}
-	if !res.Conformant() || len(res.Findings) != 0 {
-		t.Errorf("validate.Bundle(%q) findings = %+v, want empty", outDir, res.Findings)
+	if !res.Conformant() {
+		t.Errorf("validate.Bundle(%q) not conformant: errors = %+v", outDir, res.Errors())
 	}
 
 	// Verify that --id-key resource achieves 100% re-rooting stability in Spanner projection.
