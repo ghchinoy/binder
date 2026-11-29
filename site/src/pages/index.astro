@@ -34,10 +34,10 @@ const pillars = [
   {
     kicker: "Ingest",
     title: "Plain markdown → conformant OKF",
-    // README: "converts a plain-markdown corpus into a conformant OKF v0.2
+    // README: "converts a plain-markdown corpus into a conformant OKF v0.3
     // bundle" (intro); "What it does" — convert/validate bullets.
     body:
-      "binder convert walks a directory of ordinary markdown and writes an OKF v0.2 bundle: one concept per file, standard links and [[wikilinks]] rewritten to bundle-relative form, frontmatter-ref edges, #hashtags merged into tags, per-directory index navigation, and a generated provenance stamp. validate then checks a bundle against the OKF v0.2 §11 conformance rules.",
+      "binder convert walks a directory of ordinary markdown and writes an OKF v0.3 bundle: one concept per file, standard links and [[wikilinks]] rewritten to bundle-relative form, frontmatter-ref edges, #hashtags merged into tags, per-directory index navigation, and a generated provenance stamp. validate then checks a bundle against the OKF v0.3 §11 conformance rules.",
     href: `${base}overview/`,
     cta: "What binder is",
   },
@@ -75,7 +75,7 @@ const pillars = [
     <title>binder — plain markdown into conformant OKF</title>
     <meta
       name="description"
-      content="binder is a Go CLI that converts a plain-markdown corpus into a conformant Open Knowledge Format (OKF) v0.2 bundle and validates OKF bundles against the spec's conformance rules — with a lossless frontmatter round-trip and an MCP agent surface."
+      content="binder is a Go CLI that converts a plain-markdown corpus into a conformant Open Knowledge Format (OKF) v0.3 bundle and validates OKF bundles against the spec's conformance rules — with a lossless frontmatter round-trip and an MCP agent surface."
     />
     <meta name="generator" content="Astro" />
     <!-- Honor the same theme choice as the docs (Starlight stores it under the
@@ -113,7 +113,7 @@ const pillars = [
     <main>
       <section class="hero">
         <p class="eyebrow">
-          <span>Open Knowledge Format · v0.2</span>
+          <span>Open Knowledge Format · v0.3</span>
           <a
             class="version-badge"
             href={versionHref}
@@ -130,7 +130,7 @@ const pillars = [
         </h1>
         <p class="lede">
           binder is a Go command-line tool that converts a plain-markdown corpus
-          into a conformant <a href={okf}>Open Knowledge Format (OKF) v0.2</a>
+          into a conformant <a href={okf}>Open Knowledge Format (OKF) v0.3</a>
           bundle — and validates OKF bundles against the spec's conformance
           rules. Built for pipelines: deterministic output, a lossless
           frontmatter round-trip, and a discipline of never asserting the

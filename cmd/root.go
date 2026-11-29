@@ -91,7 +91,7 @@ func NewRootCmd() *cobra.Command {
 
 	root := &cobra.Command{
 		Use:           "binder",
-		Short:         "Convert a plain-markdown corpus into a conformant OKF v0.2 bundle",
+		Short:         "Convert a plain-markdown corpus into a conformant OKF v0.3 bundle",
 		Version:       binder.Version,
 		SilenceUsage:  true,
 		SilenceErrors: true,

@@ -14,11 +14,11 @@ Clone the repository anywhere on disk:
 git clone --depth 1 https://github.com/ghchinoy/okf-bundles.git /tmp/okf-bundles
 ```
 
-The checkout holds four source corpora (`corpora/`), their converted OKF v0.2
+The checkout holds four source corpora (`corpora/`), their converted OKF v0.3
 bundles (`bundles/`), and their Spanner SQL/PGQ and graph exports
 (`projections/`):
 
-| Bundle | Concepts | Edges | Trust Tiers | OKF v0.2 Features Exercised |
+| Bundle | Concepts | Edges | Trust Tiers | OKF v0.3 Features Exercised |
 |---|:---:|:---:|---|---|
 | **`nist-ai-rmf`** | 26 | 104 | 26 `human-reviewed` | NIST AI RMF 1.0 (`Function`, `Category`, `Trustworthiness Characteristic`), 2 `Attested Computation` SQL metrics, `parent`/`related` edges |
 | **`ietf-rfcs`** | 17 | 51 | 17 `machine-confirmed` | Core Web/Security RFCs (`RFC`, `Internet-Draft`), `status` lifecycle (`stable`, `draft`, `deprecated`), `stale_after` dates |
@@ -39,7 +39,7 @@ export SOURCE_DATE_EPOCH=1785456000 # 2026-07-31T00:00:00Z for byte-identical bu
 # 1. Lint the source corpus before conversion
 binder lint --strict corpora/nist-ai-rmf
 
-# 2. Convert to an OKF v0.2 bundle with frontmatter edges and a type-grouped catalog
+# 2. Convert to an OKF v0.3 bundle with frontmatter edges and a type-grouped catalog
 binder convert corpora/nist-ai-rmf -o bundles/nist-ai-rmf \
   --fm-ref-keys "parent,related" \
   --group-by-type \
@@ -66,7 +66,7 @@ binder graph --format html bundles/nist-ai-rmf > projections/nist-ai-rmf/viz.htm
 
 Write non-Markdown outputs (`graph.json`, `graph.dot`, `viz.html`, `schema.ddl`,
 `*.csv`) to a sibling directory (`projections/`), not inside `bundles/`. That
-keeps the bundle directory a pure OKF v0.2 Markdown tree.
+keeps the bundle directory a pure OKF v0.3 Markdown tree.
 
 ## Querying bundles over MCP (`binder mcp`)
 

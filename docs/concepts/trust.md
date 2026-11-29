@@ -1,6 +1,6 @@
 # Trust model & tiers
 
-binder maps corpus-native provenance into the OKF v0.2 trust vocabulary,
+binder maps corpus-native provenance into the OKF v0.3 trust vocabulary,
 **preserves** existing trust frontmatter losslessly where it recognises the
 fence, and **derives** trust tiers and staleness on demand. It never stores a
 credibility score, and where the fence is recognised it never fabricates
@@ -54,7 +54,7 @@ $$\text{unverified} < \text{machine-confirmed} < \text{human-reviewed}$$
 
 ### Consumer never-reject vs. producer CI gating (`--require-tier`)
 
-OKF v0.2 separates **what makes a bundle valid** from **what makes a bundle
+OKF v0.3 separates **what makes a bundle valid** from **what makes a bundle
 ready to publish in a given environment**:
 
 - **Consumers never reject on tier (spec §11).** A reader, search indexer, or
@@ -77,7 +77,7 @@ ready to publish in a given environment**:
   into a short remediation to-do list rather than a wall of errors, without
   storing a credibility score in frontmatter.
 
-See [Trust-tier gating (`--require-tier`)](../user_guide.md#trust-tier-gating---require-tier-and-how-it-rides-on-okf-v02)
+See [Trust-tier gating (`--require-tier`)](../user_guide.md#trust-tier-gating---require-tier-and-how-it-rides-on-okf-v03)
 in the user guide for examples and JSON output.
 
 ## Derived staleness

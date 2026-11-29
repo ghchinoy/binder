@@ -1,6 +1,6 @@
 ## binder
 
-Convert a plain-markdown corpus into a conformant OKF v0.2 bundle
+Convert a plain-markdown corpus into a conformant OKF v0.3 bundle
 
 ```
 binder [flags]

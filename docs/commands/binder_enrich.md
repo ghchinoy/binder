@@ -57,5 +57,5 @@ binder enrich <src> [flags]
 
 ### SEE ALSO
 
-* [binder](binder.md)	 - Convert a plain-markdown corpus into a conformant OKF v0.2 bundle
+* [binder](binder.md)	 - Convert a plain-markdown corpus into a conformant OKF v0.3 bundle
 

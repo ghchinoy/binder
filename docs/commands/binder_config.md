@@ -22,7 +22,7 @@ binder config [flags]
 
 ### SEE ALSO
 
-* [binder](binder.md)	 - Convert a plain-markdown corpus into a conformant OKF v0.2 bundle
+* [binder](binder.md)	 - Convert a plain-markdown corpus into a conformant OKF v0.3 bundle
 * [binder config get](binder_config_get.md)	 - Get the resolved value of a configuration key
 * [binder config list](binder_config_list.md)	 - List all resolved configuration values and their sources
 * [binder config set](binder_config_set.md)	 - Set a persistent configuration value in .binder.yaml or user config

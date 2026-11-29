@@ -1,7 +1,7 @@
 # binder tutorial
 
 A hands-on, task-oriented walkthrough. You will ingest an existing corpus into
-an OKF v0.2 bundle, inspect and gate it, then author a fresh corpus and stamp its
+an OKF v0.3 bundle, inspect and gate it, then author a fresh corpus and stamp its
 lifecycle and verification metadata. Every command below runs against a shipped
 binary (binder throughout, and the vendor-neutral okf in the final cross-check),
 and the output shown is real.
@@ -283,7 +283,7 @@ SOURCE_DATE_EPOCH=1700000000 binder convert "$CORPUS" -o /tmp/tut-bundle
 
 The report is the dry run's, with two differences: the header loses its
 "(no files written)" banner, and `output:` now names the bundle directory. The
-bundle has a root `index.md` declaring `okf_version: "0.2"`, per-directory
+bundle has a root `index.md` declaring `okf_version: "0.3"`, per-directory
 navigation, and one concept per source file.
 
 ### Step 4: review and validate the bundle
@@ -319,7 +319,7 @@ binder review
     topics/onboarding -> /topics/deploy.md
 ```
 
-`validate` checks the bundle's concept files against the OKF v0.2 §11
+`validate` checks the bundle's concept files against the OKF v0.3 §11
 conformance rules. The only hard requirement is that every non-reserved concept
 has a parseable frontmatter block with a non-empty `type`; everything else it
 checks is an advisory:
@@ -333,7 +333,7 @@ echo "exit=$?"
 bundle: /tmp/tut-bundle
 concepts: 5, reserved files: 3
 scope: reserved-file structure (index.md, log.md) not validated; verdict covers concept files only
-RESULT: conformant (OKF 0.2)
+RESULT: conformant (OKF 0.3)
 exit=0
 ```
 
@@ -411,7 +411,7 @@ recoveries.
 
 When a CI pipeline also needs a minimum OKF §5.3 trust tier across the bundle,
 pass `--require-tier` (`unverified`, `machine-confirmed`, or `human-reviewed`)
-to `binder review`. While OKF v0.2 requires consumers never to reject a document
+to `binder review`. While OKF v0.3 requires consumers never to reject a document
 for lacking verification, `--require-tier` lets a producer pipeline enforce a
 release bar explicitly and turns a red build into a short to-do list naming why
 each concept fell short (`no verified entry` versus
@@ -924,7 +924,7 @@ disclosure fields.
 Everything so far used binder. Once binder has produced or enriched an OKF
 bundle, you can hand that bundle to a second, independent tool for a fresh
 opinion. [okf](https://github.com/okfcli/okf) is a vendor-neutral Go CLI for the
-Open Knowledge Format: a different implementation of the same OKF v0.2 spec
+Open Knowledge Format: a different implementation of the same OKF v0.3 spec
 binder targets. It reads a bundle, validates it, and prints structured JSON on
 stdout, which makes it a good post-enrichment check: two independent tools
 agreeing your bundle is conformant is worth more than either tool agreeing with
@@ -1024,7 +1024,7 @@ against richer multi-type knowledge graphs, clone the companion
 git clone --depth 1 https://github.com/ghchinoy/okf-bundles.git /tmp/okf-bundles
 ```
 
-The repository carries four conformant OKF v0.2 bundles under `/tmp/okf-bundles/bundles/`:
+The repository carries four conformant OKF v0.3 bundles under `/tmp/okf-bundles/bundles/`:
 
 | Bundle | Concepts | Edges | What it exercises |
 |---|:---:|:---:|---|
@@ -1102,7 +1102,7 @@ binder review
 ```
 
 All 26 concepts meet the `human-reviewed` floor (exit `0`), and `review` lists
-the two OKF v0.2 §10 `Attested Computation` concepts (`demographic-parity-ratio`
+the two OKF v0.3 §10 `Attested Computation` concepts (`demographic-parity-ratio`
 and `calibration-drift-score`), which `validate --strict` also checks for the
 required `runtime` field.
 

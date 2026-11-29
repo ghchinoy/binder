@@ -1,6 +1,6 @@
 # Lossless frontmatter round-trip
 
-binder converts a plain-markdown corpus into a conformant OKF v0.2 bundle and
+binder converts a plain-markdown corpus into a conformant OKF v0.3 bundle and
 preserves trust frontmatter on round-trip: no authored key or value
 is dropped or re-derived without disclosure. This page collects the two invariants that
 make that guarantee precise and states the bounds they carry, so you can rely

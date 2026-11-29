@@ -3,7 +3,7 @@
 This is the deep reference for `binder`. The [README](../README.md) is the
 concise landing page (what it is, install, quickstart), and the
 [tutorial](tutorial.md) is a hands-on, runnable walkthrough for a first-time
-user; this guide documents **every command and flag**, the OKF v0.2 output
+user; this guide documents **every command and flag**, the OKF v0.3 output
 layout, the full trust vocabulary, the relationship-extraction rules,
 malformed-input recovery, CI usage, and worked end-to-end examples.
 
@@ -38,7 +38,7 @@ adapter remains planned; see [Roadmap](#roadmap--planned-features).
 - [Discovery surface (`--version` / `--help`)](#discovery-surface---version----help)
 - [MCP server (`binder mcp`)](#mcp-server-binder-mcp)
 - [The graph surface](#the-graph-surface)
-- [OKF v0.2 output structure](#okf-v02-output-structure)
+- [OKF v0.3 output structure](#okf-v03-output-structure)
 - [Relationship extraction](#relationship-extraction)
 - [The trust vocabulary](#the-trust-vocabulary)
 - [Malformed-input recovery](#malformed-input-recovery)
@@ -113,12 +113,12 @@ blanket promise across every command:
 | Term | Meaning |
 |---|---|
 | **Corpus** | A directory of ordinary `.md` files — the input to `convert`. |
-| **Bundle** | A conformant OKF v0.2 directory tree — the output of `convert` and the input to `validate`/`index`/`review`/`graph`. |
+| **Bundle** | A conformant OKF v0.3 directory tree — the output of `convert` and the input to `validate`/`index`/`review`/`graph`. |
 | **Concept** | One non-reserved `.md` document. Its ID is its bundle-relative path minus `.md` (e.g. `metrics/revenue`). |
 | **Reserved file** | `index.md` and `log.md`. These are structural rather than concepts: they are not required to carry a `type`, and their structure is not examined by `validate`. |
 | **Frontmatter** | The YAML block between `---` fences at the top of a concept. It is authoritative: `type` and the trust view are projections of it. |
 | **Link / edge** | A directed relationship between concepts. Edges come from body markdown links (spec §6); resolved edges name a concept that exists in the bundle. |
-| **Trust signals** | The v0.2 provenance/lifecycle vocabulary (`sources`, `generated`, `verified`, `status`, `stale_after`, …). |
+| **Trust signals** | The v0.3 provenance/lifecycle vocabulary (`sources`, `generated`, `verified`, `status`, `superseded_by`, `stale_after`, …). |
 
 ## Commands
 
@@ -136,9 +136,9 @@ exposes the additive verbs over stdio (see
 `binder --help` output. Run `binder --help` for the authoritative strings.*
 
 ```text
-binder convert    Convert a markdown corpus into an OKF v0.2 bundle
+binder convert    Convert a markdown corpus into an OKF v0.3 bundle
 binder enrich     Inject missing frontmatter into a source tree, in place (frontmatter only)
-binder validate   Check a bundle for OKF v0.2 conformance (spec §11)
+binder validate   Check a bundle for OKF v0.3 conformance (spec §11)
 binder index      (Re)generate the per-directory index.md nav tree (spec §8)
 binder review     Summarize a bundle: concepts, links, orphans, trust tiers, stale
 binder lint       Report source-corpus health before conversion (writes nothing)
@@ -172,7 +172,7 @@ source, though the source is rewritten in place if `-o` resolves to it (see
 binder convert <src> [flags]
 ```
 
-Walks a plain-markdown corpus and writes a conformant OKF v0.2 bundle. It is
+Walks a plain-markdown corpus and writes a conformant OKF v0.3 bundle. It is
 **deterministic** and **never rejects** an input file. `convert` writes into the
 output directory, and if the output path resolves to the source directory the
 source is rewritten in place.
@@ -186,7 +186,7 @@ For each non-reserved `.md` it emits one concept with:
 - `#hashtags` merged into frontmatter `tags`;
 - frontmatter-ref edges materialized (when `--fm-ref-keys` is set);
 - a `generated` provenance stamp added **only if absent**;
-- a root `index.md` declaring `okf_version: "0.2"` and per-directory `index.md`
+- a root `index.md` declaring `okf_version: "0.3"` and per-directory `index.md`
   navigation.
 
 Output is required unless you pass `--dry-run`.
@@ -691,7 +691,7 @@ carries regardless of the reserved count; see
 bundle: /tmp/bundle
 concepts: 2, reserved files: 2
 scope: reserved-file structure (index.md, log.md) not validated; verdict covers concept files only
-RESULT: conformant (OKF 0.2)
+RESULT: conformant (OKF 0.3)
 ```
 
 A non-conformant bundle prints each finding and ends with
@@ -873,7 +873,7 @@ The name is matched **case-insensitively** (`README.md`, `readme.md`, and
 stays a true orphan.
 An **authored** root `index.md` is a reserved name: it is renamed to
 `index-note.md` on conversion so binder can generate its own index (spec §3.1;
-see [OKF v0.2 output structure](#okf-v02-output-structure)), so it never matches
+see [OKF v0.3 output structure](#okf-v03-output-structure)), so it never matches
 by name and is classified on its **edges** like any other concept: one that
 links out is still reported as an entrypoint, while one that links nothing is
 reported as an orphan.
@@ -889,9 +889,9 @@ conversion sits in between (see [`lint`](#lint) for the mechanism). Handing
 `lint` a bundle rather than a source corpus changes the graph wholesale, and the
 two then disagree systematically.
 
-#### Trust-tier gating (`--require-tier`) and how it rides on OKF v0.2
+#### Trust-tier gating (`--require-tier`) and how it rides on OKF v0.3
 
-OKF v0.2 (§5.1, §5.3, §11) defines a **consumer interoperability contract**:
+OKF v0.3 (§5.1, §5.3, §11) defines a **consumer interoperability contract**:
 - **Trust tiers are derived on demand, never stored.** A consumer computes a
   concept's tier at read time from its `verified` events: `unverified` (no
   `verified` entries), `machine-confirmed` (at least one `verified` entry, all
@@ -2856,7 +2856,7 @@ against a production bundle, in any order, as often as you like, and the bundle 
 are unchanged. If you need the graph again, ask again: it is always recomputed from
 the current bundle, so it never drifts from the source.
 
-## OKF v0.2 output structure
+## OKF v0.3 output structure
 
 A converted bundle is an ordinary directory tree:
 
@@ -2878,7 +2878,7 @@ Key rules binder enforces on emit:
 
   ```yaml
   ---
-  okf_version: "0.2"
+  okf_version: "0.3"
   ---
   ```
 
@@ -2953,7 +2953,7 @@ resolves, the body is left byte-identical.
 
 ## The trust vocabulary
 
-binder maps corpus-native provenance into the OKF v0.2 trust vocabulary,
+binder maps corpus-native provenance into the OKF v0.3 trust vocabulary,
 **preserves** existing trust frontmatter losslessly where it recognises the
 fence, and **derives** trust tiers and staleness on demand. It never stores a
 credibility score, and where the fence is recognised it never fabricates
@@ -3687,7 +3687,7 @@ Concepts:
 
 `overview.md` gets `type: Note`, its title derived from the H1, and a binder
 `generated` stamp; `revenue.md`'s trust frontmatter round-trips untouched. A root
-`index.md` (declaring `okf_version: "0.2"`) and `metrics/index.md` are generated.
+`index.md` (declaring `okf_version: "0.3"`) and `metrics/index.md` are generated.
 
 **2. Validate:**
 
@@ -3699,7 +3699,7 @@ binder validate bundle
 bundle: bundle
 concepts: 2, reserved files: 2
 scope: reserved-file structure (index.md, log.md) not validated; verdict covers concept files only
-RESULT: conformant (OKF 0.2)
+RESULT: conformant (OKF 0.3)
 ```
 
 Both generated indexes are counted but not examined, so the verdict covers

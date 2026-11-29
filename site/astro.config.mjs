@@ -57,7 +57,7 @@ export default defineConfig({
             { label: "Lossless frontmatter round-trip", slug: "concepts/byte-faithfulness" },
             { label: "Trust model & tiers", slug: "concepts/trust" },
             { label: "Relationship extraction & the graph", slug: "concepts/graph" },
-            { label: "OKF v0.2 output structure", slug: "concepts/okf-output" },
+            { label: "OKF v0.3 output structure", slug: "concepts/okf-output" },
             { label: "Graph projection (project)", slug: "concepts/project" },
             { label: "In-memory LPG primer", slug: "concepts/lpg-primer" },
           ],

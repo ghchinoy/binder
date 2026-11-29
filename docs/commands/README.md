@@ -19,4 +19,4 @@ Generated from binder's Cobra command tree by `make docs` (`cmd/gendocs`). Do no
 - [binder project](binder_project.md) — Project a bundle into offline property-graph DDL (Spanner SQL/PGQ)
 - [binder review](binder_review.md) — Summarize a bundle: concepts, unresolved links, orphans, trust tiers, stale
 - [binder validate](binder_validate.md) — Check a bundle for OKF v0.3 / v0.2 conformance (spec §11)
-- [binder](binder.md) — Convert a plain-markdown corpus into a conformant OKF v0.2 bundle
+- [binder](binder.md) — Convert a plain-markdown corpus into a conformant OKF v0.3 bundle

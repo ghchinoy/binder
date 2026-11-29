@@ -1,4 +1,4 @@
-# OKF v0.2 output structure
+# OKF v0.3 output structure
 
 A converted bundle is an ordinary directory tree:
 
@@ -20,7 +20,7 @@ Key rules binder enforces on emit:
 
   ```yaml
   ---
-  okf_version: "0.2"
+  okf_version: "0.3"
   ---
   ```
 
@@ -43,4 +43,4 @@ Key rules binder enforces on emit:
   `[t](../a/b.md#sec)` that resolves to a concept becomes `[t](/a/b.md#sec)`.
 
 For the full reference (including reserved files, the concept/edge vocabulary,
-and validation rules), see the [user guide](../user_guide.md#okf-v02-output-structure).
+and validation rules), see the [user guide](../user_guide.md#okf-v03-output-structure).

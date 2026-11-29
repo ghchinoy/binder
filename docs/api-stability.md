@@ -7,7 +7,7 @@ schedule.
 
 | # | Axis | What it covers | Where it is stated | Status |
 |---|------|----------------|--------------------|--------|
-| a | **Converter output / trust-stamp format** | The bytes binder writes: the OKF v0.2 bundle it emits and the `generated.by` / `verified` trust stamps it stamps. | `docs/RELEASING.md` → "Versioning posture" (the reserved `v1.0.0`). | reserved for the first freeze |
+| a | **Converter output / trust-stamp format** | The bytes binder writes: the OKF v0.3 bundle it emits and the `generated.by` / `verified` trust stamps it stamps. | `docs/RELEASING.md` → "Versioning posture" (the reserved `v1.0.0`). | reserved for the first freeze |
 | b | **OKF spec level** | Which OKF specification binder targets. | README / CHANGELOG. | advertised there, never in binder's SemVer |
 | c | **Go SDK** | The exported Go surface a program gets by `import`-ing binder's packages. | **this document.** | **provisional (see below)** |
 
