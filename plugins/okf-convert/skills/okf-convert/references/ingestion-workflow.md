@@ -13,6 +13,14 @@ All flags named here are present on binder `main`; verify with
 `binder convert` cannot infer your corpus's conventions; it must be *told*.
 Inspect the corpus, then choose:
 
+### Bundle metadata & spec version (§8.1, `binder/0.10.0`+)
+
+- `--spec <0.3|0.2>` — OKF spec version to emit (default `"0.3"`). Pass
+  `--spec 0.2` only when interoperating with a consumer that requires OKF v0.2.
+- `--title`, `--description`, `--license` — populate root `index.md` frontmatter
+  so consuming agents (`okf-consume`, `binder review`) can identify the bundle's
+  scope and license without scanning every concept.
+
 ### Types (every concept needs a non-empty `type`, §11)
 
 - `--default-type <T>` — the fallback type when a file declares none (binder's

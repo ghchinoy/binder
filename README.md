@@ -381,11 +381,15 @@ binder convert . -o /tmp/sample-bundle --json | jq '.result.num_concepts'
 binder validate /tmp/sample-bundle --json | jq '.result.findings'   # [] ⇒ conformant (exit 0)
 ```
 
-The plugin's boundary is intentional: it is the **binder-driven** ingestion
-surface. For authoring or validating a *single* bundle by hand with no binaries,
-use the tool-agnostic `okf-author` / `okf-validate` skills in
-[`ghchinoy/agent-skills`](https://github.com/ghchinoy/agent-skills). The bundle
-is validated in CI against Agent Plugins 1.0.0 by
+The plugin's boundary is intentional: it is the **binder-driven** bulk ingestion
+and CLI workflow surface. For authoring, repairing, validating, or querying a
+bundle without binaries, use the official `okf-generate` and `okf-consume`
+skills in
+[`open-knowledge-format/open-knowledge-format`](https://github.com/open-knowledge-format/open-knowledge-format/tree/main/skills).
+For read-only OKF v0.1/v0.2 to v0.3 migration readiness audits (bundles,
+codebases, protobuf schemas, and skills), use the `okf-migrate` skill in
+[`ghchinoy/agent-skills`](https://github.com/ghchinoy/agent-skills/tree/main/plugins/okf-authoring/skills/okf-migrate).
+The bundle is validated in CI against Agent Plugins 1.0.0 by
 [`scripts/validate-plugin.sh`](scripts/validate-plugin.sh) (the `plugin-validate`
 job), independent of the Go gate.
 

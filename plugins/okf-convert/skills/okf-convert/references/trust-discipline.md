@@ -131,21 +131,22 @@ healthy, so binder cannot be its own check.
   and let them (or a real attester) decide; let deterministic binder do the
   stamping. You are the judgment, not the notary.
 
-## The vocabulary lives in Layer A (refer to it by name)
+## Canonical OKF v0.3 vocabulary references
 
-This reference does **not** re-teach the full provenance / trust /
-lifecycle vocabulary. For the complete §5 (`sources`, `generated`, `verified`),
-§7 (actor convention), and §10 (Attested Computation) definitions, see the
-tool-agnostic **`okf-authoring`** plugin's reference:
+This reference does **not** re-teach the full provenance, trust, or lifecycle
+vocabulary. For the complete §5 (`sources`, `generated`, `verified`, `status`,
+`superseded_by`, `stale_after`), §7 (actor convention), and §10 (Attested
+Computation) definitions, see the canonical upstream OKF v0.3 specification and
+official skills:
 
-> [`ghchinoy/agent-skills` → `plugins/okf-authoring` →
-> `references/trust-vocabulary.md`](https://github.com/ghchinoy/agent-skills/blob/main/plugins/okf-authoring/references/trust-vocabulary.md)
+- [`open-knowledge-format/open-knowledge-format` → `SPEC.md`](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)
+- [`open-knowledge-format/open-knowledge-format` → `skills/okf-generate/references/frontmatter.md`](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/skills/okf-generate/references/frontmatter.md)
+- [`open-knowledge-format/open-knowledge-format` → `skills/okf-consume/references/trust.md`](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/skills/okf-consume/references/trust.md)
 
-The OKF v0.3 spec those definitions derive from is
-[`open-knowledge-format/open-knowledge-format` → `SPEC.md`](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md).
+For auditing an existing v0.1/v0.2 bundle before migrating to v0.3, see
+[`ghchinoy/agent-skills` → `plugins/okf-authoring/skills/okf-migrate`](https://github.com/ghchinoy/agent-skills/tree/main/plugins/okf-authoring/skills/okf-migrate).
 
-That is a **documentation pointer, not a runtime dependency**: Agent Plugins are
-self-contained and this skill resolves nothing across repos at run time. Note
-`okf-authoring` ships from a *different* plugin marketplace than this one. The
-short restatement above is sufficient to drive binder; load the Layer A
-vocabulary when you need the full field-by-field definitions.
+These are **documentation pointers, not runtime dependencies**: Agent Plugins
+are self-contained and this skill resolves nothing across repos at run time. The
+short restatement above is sufficient to drive binder; load the upstream
+references when you need the full field-by-field definitions.

@@ -1,36 +1,38 @@
 ---
 name: okf-convert
-description: "Drive the binder CLI to ingest a plain-markdown corpus into a conformant Open Knowledge Format (OKF) v0.2 bundle, reasoning over binder's structured --json output rather than scraping prose. Use when asked to convert, ingest, or migrate a whole directory of markdown notes/docs into an OKF bundle, or to drive binder end-to-end (convert, validate, review). Teaches the ingestion-analysis judgment the deterministic converter cannot encode: detect binder and its JSON contract, dry-run and read the triage, convert for real, and validate for §11 conformance. Assumes the binder binary is installed: this is the binder-present, binder-driven surface. For authoring or validating a SINGLE bundle by hand with no binaries, use the tool-agnostic okf-author / okf-validate skills instead. Never fabricates trust: proposes trust and defers all stamping to binder; never invents verified/sources it cannot assert."
+description: "Drive the binder CLI to ingest a plain-markdown corpus into a conformant Open Knowledge Format (OKF) v0.3 (or v0.2) bundle, reasoning over binder's structured --json output rather than scraping prose. Use when asked to convert or ingest a directory of markdown notes/docs into an OKF bundle, or to drive binder end-to-end (convert, lint, enrich, validate, review, graph). Teaches ingestion-analysis judgment: detect binder and its JSON contract, dry-run and read triage, remediate, convert, and validate for §11 conformance. Assumes the binder binary is installed (binder-driven bulk workflow). For authoring, repairing, or validating a single bundle without binaries, use upstream okf-generate; for read-only bundle Q&A, use okf-consume; for v0.2-to-v0.3 migration readiness audits, use okf-migrate. Never fabricates trust."
 license: Apache-2.0
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   sources:
     - Open Knowledge Format (OKF) SPEC.md v0.3
     - binder --json envelope (schema binder.report/v1)
 ---
 
-# Ingest a markdown corpus into an OKF v0.2 bundle with binder
+# Ingest a markdown corpus into an OKF v0.3 bundle with binder
 
 This skill teaches you to **drive the `binder` CLI** to turn a plain-markdown
-corpus (a directory tree of `.md` files) into a **conformant OKF v0.2 bundle**,
-making the ingestion-analysis judgment calls the deterministic converter cannot
-make for you, and reasoning over binder's **structured `--json` output** rather
-than scraping its prose.
+corpus (a directory tree of `.md` files) into a **conformant OKF v0.3 bundle**
+(or an OKF v0.2 bundle via `--spec 0.2`), making the ingestion-analysis judgment
+calls the deterministic converter cannot make for you, and reasoning over
+binder's **structured `--json` output** rather than scraping its prose.
 
-**This is the binder-present, binder-driven surface (Layer B).** It *assumes
-binder is installed* and is the counterpart to the tool-agnostic
-`okf-author` / `okf-validate` skills, which author or validate a **single**
-bundle by hand with zero binaries. For hand-authoring one concept, or for the
-OKF format and trust vocabulary themselves, defer to those skills rather than
-re-deriving them here. They ship in a **different repository and a different
-plugin marketplace**:
+**This is the binder-present, binder-driven bulk ingestion surface.** It
+*assumes `binder` is installed* and complements three tool-agnostic skills that
+ship in separate repositories and marketplaces:
 
-> **Layer A (`okf-author` and `okf-validate`)** lives in the `okf-authoring`
-> plugin at
-> [`ghchinoy/agent-skills` → `plugins/okf-authoring`](https://github.com/ghchinoy/agent-skills/tree/main/plugins/okf-authoring).
+| Task | Skill | Repository |
+|---|---|---|
+| Author, update, repair, record verifications, or validate a single bundle with no binary | **`okf-generate`** | [`open-knowledge-format/open-knowledge-format` → `skills/okf-generate`](https://github.com/open-knowledge-format/open-knowledge-format/tree/main/skills/okf-generate) |
+| Read-only Q&A from an OKF bundle with trust tier, freshness, and Attested Computation reporting | **`okf-consume`** | [`open-knowledge-format/open-knowledge-format` → `skills/okf-consume`](https://github.com/open-knowledge-format/open-knowledge-format/tree/main/skills/okf-consume) |
+| Read-only OKF v0.1/v0.2 → v0.3 migration readiness audit (bundles, codebases, protos, skills) | **`okf-migrate`** | [`ghchinoy/agent-skills` → `plugins/okf-authoring/skills/okf-migrate`](https://github.com/ghchinoy/agent-skills/tree/main/plugins/okf-authoring/skills/okf-migrate) |
 
-The OKF v0.3 specification itself (along with upstream's `okf-generate` and
-`okf-consume` skills) lives at
+When migrating an existing v0.1/v0.2 bundle to v0.3, run **`okf-migrate`** first
+to surface breaking changes (bare path fields, current-only verification
+downgrades, malformed Attested Computations), then use **`binder`** (`validate`,
+`review`, `enrich`) as the deterministic verification and remediation loop.
+
+The OKF v0.3 specification itself lives at
 [`open-knowledge-format/open-knowledge-format` → `SPEC.md`](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md).
 
 ## The one guardrail that overrides everything: never fabricate trust
@@ -110,8 +112,8 @@ Don't pull these into context up front; open each when the step calls for it:
   accept-vs-remediate decision table. Load for steps 2–5.
 - [`references/trust-discipline.md`](references/trust-discipline.md) — the
   never-fabricate-trust discipline, derive-tiers rule, the `--verified-by`
-  guardrail (including the configured-actor trap), and a link to Layer A's
-  `trust-vocabulary.md`. Load for step 6.
+  guardrail (including the configured-actor trap), and pointers to the canonical
+  OKF v0.3 upstream vocabulary. Load for step 6.
 
 ## The binder JSON contract (what you parse)
 
@@ -158,9 +160,12 @@ go install github.com/ghchinoy/binder@latest
 
 Prebuilt binaries: <https://github.com/ghchinoy/binder/releases>. Full
 instructions: <https://github.com/ghchinoy/binder#installation>. If you cannot
-install a binary at all, this skill does not apply; hand off to the
-tool-agnostic **`okf-author`** skill in
-[`ghchinoy/agent-skills` → `plugins/okf-authoring`](https://github.com/ghchinoy/agent-skills/tree/main/plugins/okf-authoring).
+install a binary at all, this skill does not apply; hand off to upstream's
+tool-agnostic **`okf-generate`** skill in
+[`open-knowledge-format/open-knowledge-format` → `skills/okf-generate`](https://github.com/open-knowledge-format/open-knowledge-format/tree/main/skills/okf-generate)
+(or **`okf-migrate`** in
+[`ghchinoy/agent-skills` → `plugins/okf-authoring/skills/okf-migrate`](https://github.com/ghchinoy/agent-skills/tree/main/plugins/okf-authoring/skills/okf-migrate)
+for v0.2 → v0.3 readiness audits).
 
 **Then check whether an attester is already configured**: per the guardrail
 above, a *global*-config `verified_by` you never passed will still stamp (an env
@@ -204,6 +209,10 @@ that case is one you typed yourself and already own.
 The converter cannot infer your corpus's conventions; you must decide. Inspect
 the tree and pick the flags (`binder convert --help`):
 
+- **Bundle metadata & spec (`binder/0.10.0`+):** `--spec 0.3` (default) or
+  `--spec 0.2` (opt-out); `--title`, `--description`, and `--license` populate
+  §8.1 root `index.md` metadata so consuming agents can identify bundle scope
+  without scanning every concept.
 - **Types:** `--default-type` (fallback) and `--type-map "docs=Guide,adr=Decision"`
   (per-directory) so every concept gets a non-empty `type`.
 - **Edges:** `--fm-ref-keys "related,parent"` for frontmatter keys that are edges;
@@ -279,7 +288,10 @@ optional fields are **legal**: fix only what is wrong in the source. Decision ta
   by actor (`by`), so re-running under an advancing wall clock does not append
   duplicate timestamps for the same actor. Pin `SOURCE_DATE_EPOCH` when you want
   deterministic initial timestamps. A different actor under an explicit
-  `--verified-by` appends a co-signature.
+  `--verified-by` appends a co-signature. As of `binder/0.10.0` (OKF v0.3 §5.2/§5.3),
+  when a concept already carries `verified` and no `generated`, `enrich` omits
+  `generated.at` so mechanical enrichment never retroactively downgrades
+  pre-existing human reviews.
 
 - Structural/link issues: edit the source. Never invent a target to satisfy a
   link. Trust fields are *proposed*, never invented; see step 6.
@@ -320,8 +332,9 @@ when a real actor attests. Confirm with the `tiers` line in the
 To gate a bundle against a minimum trust floor in CI, pass `--require-tier
 unverified`, `--require-tier machine-confirmed`, or `--require-tier
 human-reviewed` to `binder review` (#243, #247); any concept below the floor is
-reported with why it fell short (`no verified entry` vs. `verified only by
-non-human actor(s): ...`).
+reported with why it fell short (`no verified entry`, `verified only by
+non-human actor(s): ...`, or under OKF v0.3 §5.3, historical verifications that
+predate `generated.at` — also surfaced in `.result.historical_verified`).
 
 `binder validate` checks OKF §11.1 conformance across both concept frontmatter
 and reserved files (`index.md`, `log.md`, §8/§9), reporting
