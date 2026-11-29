@@ -4,7 +4,11 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
+	"strings"
 
+	"github.com/ghchinoy/binder/internal/okfrules"
 	"github.com/ghchinoy/binder/pkg/clijson"
 	"github.com/ghchinoy/binder/pkg/okf"
 	"github.com/ghchinoy/binder/pkg/validate"
@@ -53,16 +57,39 @@ type ValidateResult struct {
 func (s *Service) Validate(ctx context.Context, req ValidateRequest) (ValidateResult, error) {
 	_ = ctx
 
-	spec := req.Spec
-	if spec == "" {
-		spec = okf.DefaultSpecVersion
+	spec := okf.SpecVersion(strings.TrimSpace(string(req.Spec)))
+	switch spec {
+	case "", okfrules.SpecV02, okfrules.SpecV03:
+	default:
+		return ValidateResult{}, clijson.Usage(fmt.Errorf("invalid --spec %q (want \"0.3\" or \"0.2\")", req.Spec))
 	}
 
 	result, err := validate.Bundle(req.Bundle, s.codec, spec)
 	if err != nil {
 		return ValidateResult{}, err
 	}
-	return ValidateResult{Result: result, Spec: spec, version: req.Version}, nil
+	effectiveSpec := spec
+	if effectiveSpec == "" {
+		effectiveSpec = detectBundleSpec(req.Bundle, s.codec)
+	}
+	return ValidateResult{Result: result, Spec: effectiveSpec, version: req.Version}, nil
+}
+
+func detectBundleSpec(root string, codec okf.Codec) okf.SpecVersion {
+	raw, err := os.ReadFile(filepath.Join(root, "index.md"))
+	if err != nil {
+		return okfrules.SpecV02
+	}
+	c, err := codec.ParseConcept("index.md", raw)
+	if err != nil || c.Frontmatter == nil {
+		return okfrules.SpecV02
+	}
+	if v, ok := c.Frontmatter.Get("okf_version"); ok {
+		if s := strings.TrimSpace(okfrules.AsString(v)); s != "" {
+			return okf.SpecVersion(s)
+		}
+	}
+	return okfrules.SpecV02
 }
 
 // GatingFindings reports how many findings would gate. Hard §11 violations always

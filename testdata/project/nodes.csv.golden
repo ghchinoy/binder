@@ -1,4 +1,4 @@
-node_key,title,type,tier,stale,stale_after
-node-alpha,Alpha,Guide,human-reviewed,true,2020-01-01
-node-beta,Beta,Note,machine-confirmed,false,
-node-gamma,Gamma,Guide,unverified,false,2099-01-01
+node_key,title,type,tier,stale,stale_after,generated_at
+node-alpha,Alpha,Guide,human-reviewed,true,2020-01-01,
+node-beta,Beta,Note,machine-confirmed,false,,2026-01-01T00:00:00Z
+node-gamma,Gamma,Guide,unverified,false,2099-01-01,

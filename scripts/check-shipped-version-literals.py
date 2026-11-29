@@ -411,9 +411,9 @@ def main() -> int:
         ("help:enrich", "enrich --verified-by flag help",
          ["enrich", "--help"], None, 2),
         ("error:flag-actor", "invalid-actor usage error (flag path)",
-         ["convert", src, "-o", out, "--verified-by", "agent:bot"], isolated, 1),
+         ["convert", src, "-o", out, "--verified-by", "not-an-actor"], isolated, 1),
         ("error:config-actor", "invalid-actor usage error (config-load path)",
-         ["config", "list"], dict(isolated, BINDER_VERIFIED_BY="agent:bot"), 1),
+         ["config", "list"], dict(isolated, BINDER_VERIFIED_BY="not-an-actor"), 1),
     ]
 
     findings = []

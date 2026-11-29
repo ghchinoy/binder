@@ -11,11 +11,14 @@ package okf
 // detail (design Decision 2 / Phase-2 trace), so only DefaultSpecVersion is
 // exported alongside the type.
 
-// specV02 is the current default target spec version.
-const specV02 SpecVersion = "0.2"
+// specV02 and specV03 are the supported OKF spec revisions.
+const (
+	specV02 SpecVersion = "0.2"
+	specV03 SpecVersion = "0.3"
+)
 
-// DefaultSpecVersion is the version binder emits.
-const DefaultSpecVersion = specV02
+// DefaultSpecVersion is the version binder emits by default (OKF v0.3).
+const DefaultSpecVersion = specV03
 
 // specRules declares the per-version conventions binder enforces on emit and
 // checks (advisory) on validate.
@@ -24,7 +27,7 @@ type specRules struct {
 	RequiredFields []string // hard-required frontmatter keys (spec §11)
 	ReservedFiles  []string // reserved filenames (spec §3.1)
 	TrustFields    []string // the trust/provenance/lifecycle family (spec §5/§10)
-	// ProvenanceStamp/VersionKey record the emit rules that distinguish v0.2
+	// ProvenanceStamp/VersionKey record the emit rules that distinguish v0.2+
 	// from v0.1 (spec §13.1): use generated.at not timestamp; declare
 	// okf_version in the root index.md.
 	ProvenanceStamp string
@@ -39,6 +42,18 @@ var registry = map[SpecVersion]specRules{
 		TrustFields: []string{
 			"sources", "usage_window", "generated", "verified",
 			"status", "stale_after",
+			"runtime", "parameters", "computation", "executor", "attester",
+		},
+		ProvenanceStamp: "generated",
+		VersionKey:      "okf_version",
+	},
+	specV03: {
+		Version:        specV03,
+		RequiredFields: []string{"type"},
+		ReservedFiles:  []string{"index.md", "log.md"},
+		TrustFields: []string{
+			"sources", "usage_window", "generated", "verified",
+			"status", "superseded_by", "stale_after",
 			"runtime", "parameters", "computation", "executor", "attester",
 		},
 		ProvenanceStamp: "generated",

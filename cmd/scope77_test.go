@@ -37,10 +37,9 @@ func garbageReservedBundle(t *testing.T) string {
 	})
 }
 
-// TestValidateScopeVisibleProse: on a bundle with reserved files, the prose
-// verdict must make its unchecked scope explicit (#77 item 1) while STILL
-// reporting conformant and STILL exiting 0 — bare and under --strict. This is a
-// 0-exit-code-delta change; the scope qualifier must not turn into a gate.
+// TestValidateScopeVisibleProse: now that §8/§9 reserved-file structural
+// validation is implemented (#94), valid reserved files omit the old
+// "not validated" scope warning and exit 0 under both bare and --strict.
 func TestValidateScopeVisibleProse(t *testing.T) {
 	dir := garbageReservedBundle(t)
 
@@ -50,20 +49,19 @@ func TestValidateScopeVisibleProse(t *testing.T) {
 	} {
 		out, code := runCLI(t, args...)
 		if code != clijson.ExitSuccess {
-			t.Fatalf("%v exit = %d, want 0 (must not gate on unchecked scope); out:\n%s", args, code, out)
+			t.Fatalf("%v exit = %d, want 0; out:\n%s", args, code, out)
 		}
 		if !strings.Contains(out, "RESULT: conformant") {
 			t.Errorf("%v verdict changed; out:\n%s", args, out)
 		}
-		if !strings.Contains(out, "reserved-file structure") || !strings.Contains(out, "not validated") {
-			t.Errorf("%v prose does not make unchecked reserved-file scope visible; out:\n%s", args, out)
+		if strings.Contains(out, "not validated") {
+			t.Errorf("%v prose still claims reserved-file structure is not validated; out:\n%s", args, out)
 		}
 	}
 }
 
-// TestValidateScopeVisibleJSON: the --json envelope must carry the scope
-// explicitly (reserved_structure_checked=false) so a machine consumer is not
-// misled into reading `conformant` as covering the reserved files. Exit stays 0.
+// TestValidateScopeVisibleJSON: the --json envelope now reports
+// reserved_structure_checked=true (#94) since §8/§9 checks run on reserved files.
 func TestValidateScopeVisibleJSON(t *testing.T) {
 	dir := garbageReservedBundle(t)
 
@@ -80,14 +78,12 @@ func TestValidateScopeVisibleJSON(t *testing.T) {
 	if !ok {
 		t.Fatalf("json missing reserved_structure_checked key; result: %v", result)
 	}
-	if checked != false {
-		t.Errorf("reserved_structure_checked = %v, want false (structure not examined)", checked)
+	if checked != true {
+		t.Errorf("reserved_structure_checked = %v, want true (§8/§9 structure checked)", checked)
 	}
-	// The counted-but-unchecked surface must be observable together.
 	if nr, _ := result["num_reserved"].(float64); nr != 2 {
 		t.Errorf("num_reserved = %v, want 2", nr)
 	}
-	// --strict must not change the payload's scope nor the exit code.
 	if _, code := runCLI(t, "validate", dir, "--strict", "--json"); code != clijson.ExitSuccess {
 		t.Errorf("validate --strict --json exit = %d, want 0", code)
 	}
@@ -156,7 +152,7 @@ func TestValidateScopePositiveControl(t *testing.T) {
 	if findings, _ := result["findings"].([]any); len(findings) == 0 {
 		t.Errorf("expected a real finding in the payload; result: %v", result)
 	}
-	if result["reserved_structure_checked"] != false {
-		t.Errorf("reserved_structure_checked = %v, want false", result["reserved_structure_checked"])
+	if result["reserved_structure_checked"] != true {
+		t.Errorf("reserved_structure_checked = %v, want true", result["reserved_structure_checked"])
 	}
 }

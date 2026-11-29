@@ -136,9 +136,13 @@ export function normalizeActorstamp(v: unknown): Actorstamp | undefined {
 }
 
 function toActorstamp(m: Record<string, unknown>): Actorstamp {
-  const stamp: Actorstamp = { by: asString(m.by) };
+  const stamp: Actorstamp = { ...m, by: asString(m.by) };
   const at = asString(m.at);
-  if (at !== "") stamp.at = at;
+  if (at !== "") {
+    stamp.at = at;
+  } else {
+    delete stamp.at;
+  }
   return stamp;
 }
 

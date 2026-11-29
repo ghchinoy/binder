@@ -1,8 +1,8 @@
 # astro-okf
 
 An [Astro](https://astro.build) Content Layer loader for
-[Open Knowledge Format](https://github.com/GoogleCloudPlatform/open-knowledge-format)
-(OKF) v0.2 bundles.
+[Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format)
+(OKF) v0.3 and v0.2 bundles.
 
 Point it at a bundle directory and every concept becomes an entry in an Astro
 content collection, with the OKF frontmatter preserved exactly as written and

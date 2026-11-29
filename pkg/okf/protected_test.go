@@ -26,7 +26,7 @@ func TestProtectedTrustKeysDerivation(t *testing.T) {
 	// These small literals are the derivation the production code must match,
 	// stated separately from it — NOT the ten-key protected list — so a drift in
 	// either the vocabulary or the subtraction surfaces right here.
-	refreshable := map[string]bool{"status": true, "stale_after": true}
+	refreshable := map[string]bool{"status": true, "superseded_by": true, "stale_after": true}
 	want := map[string]bool{"verified_by": true}
 	for _, k := range r.TrustFields {
 		if refreshable[k] {

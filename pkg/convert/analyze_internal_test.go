@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ghchinoy/binder/pkg/okf"
 	"github.com/ghchinoy/binder/pkg/okf/native"
 )
 
@@ -87,7 +88,7 @@ func TestAnalyzeMatchesConvert(t *testing.T) {
 				t.Errorf("facts count %d != concepts count %d", len(facts), len(concepts))
 			}
 			outAnalyze := t.TempDir()
-			if err := writeBundle(outAnalyze, concepts, tc.opts.Codec, IndexOptions{
+			if err := writeBundle(outAnalyze, concepts, tc.opts.Codec, okf.DefaultSpecVersion, IndexOptions{
 				GroupByType:      tc.opts.GroupByType,
 				IncludeBacklinks: tc.opts.IncludeBacklinks,
 				IncludeGraph:     tc.opts.IncludeGraph,

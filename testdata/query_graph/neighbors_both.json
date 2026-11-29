@@ -73,6 +73,18 @@
         "text": "Revenue"
       },
       {
+        "from": "metrics/gross-margin",
+        "to": "policies/margin-standard",
+        "text": "sources.resource",
+        "origin": "path_field:sources.resource"
+      },
+      {
+        "from": "metrics/gross-margin",
+        "to": "policies/revenue-recognition",
+        "text": "sources.resource",
+        "origin": "path_field:sources.resource"
+      },
+      {
         "from": "metrics/gross-margin-legacy",
         "to": "metrics/gross-margin",
         "text": "metrics/gross-margin.md"

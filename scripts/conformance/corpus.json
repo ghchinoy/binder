@@ -34,6 +34,7 @@
     "process:",
     "team:data-platform",
     "team:",
+    "service:billing",
     "binder/0.1.0",
     "reference_agent/gemini-2.5-pro",
     "/0.1.0",
@@ -67,6 +68,27 @@
         { "by": "binder/0.1.0", "at": "2026-01-01T00:00:00Z" },
         { "by": "human:bob", "at": "2026-01-02T00:00:00Z" }
       ]
+    },
+    {
+      "name": "historical-human-downgraded-to-machine",
+      "generatedAt": "2026-09-02T10:00:00Z",
+      "verified": [
+        { "by": "human:jsmith", "at": "2026-08-25T09:00:00Z" },
+        { "by": "process:finance-nightly", "at": "2026-09-03T02:00:00Z" }
+      ]
+    },
+    {
+      "name": "historical-human-downgraded-to-unverified",
+      "generatedAt": "2026-09-02T10:00:00Z",
+      "verified": [
+        { "by": "human:jsmith", "at": "2026-08-25T09:00:00Z" }
+      ]
+    },
+    {
+      "name": "missing-at-ignored",
+      "verified": [
+        { "by": "human:bob" }
+      ]
     }
   ],
   "staleness": [
@@ -75,6 +97,7 @@
     { "name": "same-date", "staleAfter": "2026-09-23", "today": "2026-09-23" },
     { "name": "past-date", "staleAfter": "2026-09-22", "today": "2026-09-23" },
     { "name": "same-day-datetime", "staleAfter": "2026-09-23T00:00:00Z", "today": "2026-09-23" },
-    { "name": "future-day-datetime", "staleAfter": "2026-09-24T00:00:00Z", "today": "2026-09-23" }
+    { "name": "future-day-datetime", "staleAfter": "2026-09-24T00:00:00Z", "today": "2026-09-23" },
+    { "name": "unparseable-fail-closed", "staleAfter": "TBD", "today": "2026-09-23" }
   ]
 }

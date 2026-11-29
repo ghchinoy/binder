@@ -1,7 +1,7 @@
 {
   "name": "astro-okf",
   "version": "0.1.0",
-  "description": "Astro Content Layer loader for Open Knowledge Format (OKF) v0.2 bundles, with derived trust tiers rendered as derived.",
+  "description": "Astro Content Layer loader for Open Knowledge Format (OKF) v0.3 and v0.2 bundles, with derived trust tiers rendered as derived.",
   "keywords": [
     "astro",
     "astro-loader",

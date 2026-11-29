@@ -45,15 +45,17 @@ type ProjectOptions struct {
 
 // ProjectedNode is one node's projected values: the never-minted node_key, the
 // frozen tier/stale snapshot mirrored VERBATIM from the in-memory Node, and the
-// raw stale_after input that keeps the frozen stale re-derivable (OQ-8).
+// raw generated_at / stale_after inputs that keep the frozen tier/stale
+// re-derivable under OKF v0.3 §5.3/§5.5 (OQ-8).
 type ProjectedNode struct {
-	Key        string        // node_key: NodeKeyFor(concept, id_key); NEVER minted
-	Strategy   string        // per-node identity strategy: "frontmatter" | "path"
-	Title      string        // = Node.Title
-	Type       string        // = Node.Type (the OKF concept type)
-	Tier       okfrules.Tier // = Node.Tier (frozen snapshot as of AsOf)
-	Stale      bool          // = Node.Stale (frozen snapshot as of AsOf)
-	StaleAfter string        // raw authored stale_after (spec §5.5); "" if absent
+	Key         string        // node_key: NodeKeyFor(concept, id_key); NEVER minted
+	Strategy    string        // per-node identity strategy: "frontmatter" | "path"
+	Title       string        // = Node.Title
+	Type        string        // = Node.Type (the OKF concept type)
+	Tier        okfrules.Tier // = Node.Tier (frozen snapshot as of AsOf)
+	Stale       bool          // = Node.Stale (frozen snapshot as of AsOf)
+	StaleAfter  string        // raw authored stale_after (spec §5.5); "" if absent
+	GeneratedAt string        // raw authored generated.at (spec §5.2/§5.3); "" if absent
 
 	// Verified is the concept's verified[] attestations projected VERBATIM
 	// (okfrules.ProjectTrust order-preserving; see projectActorstamps). It is the
@@ -121,10 +123,14 @@ func Project(b *okf.Bundle, opts ProjectOptions) *Projection {
 		// practice — Build's nodes come from b.Concepts) is never minted a key.
 		key, strategy := n.ID, "path"
 		staleAfter := ""
+		generatedAt := ""
 		var verified []okf.Actorstamp
 		if c := byID[n.ID]; c != nil {
 			key, strategy = NodeKeyFor(c, opts.IDKey)
 			staleAfter = c.Trust.StaleAfter
+			if c.Trust.Generated != nil {
+				generatedAt = c.Trust.Generated.At
+			}
 			verified = c.Trust.Verified
 		}
 		if strategy != "frontmatter" {
@@ -132,14 +138,15 @@ func Project(b *okf.Bundle, opts ProjectOptions) *Projection {
 		}
 		keyByID[n.ID] = key
 		nodes = append(nodes, ProjectedNode{
-			Key:        key,
-			Strategy:   strategy,
-			Title:      n.Title,
-			Type:       n.Type,
-			Tier:       n.Tier,
-			Stale:      n.Stale,
-			StaleAfter: staleAfter,
-			Verified:   verified,
+			Key:         key,
+			Strategy:    strategy,
+			Title:       n.Title,
+			Type:        n.Type,
+			Tier:        n.Tier,
+			Stale:       n.Stale,
+			StaleAfter:  staleAfter,
+			GeneratedAt: generatedAt,
+			Verified:    verified,
 		})
 	}
 
@@ -184,6 +191,7 @@ var nodeColumns = []ddlColumn{
 	{"tier", "STRING(MAX)", false, "OQ-8: frozen trust-tier snapshot as of projected_as_of"},
 	{"stale", "BOOL", false, "OQ-8: frozen staleness snapshot as of projected_as_of"},
 	{"stale_after", "DATE", false, "OQ-8: raw authored input; keeps stale re-derivable"},
+	{"generated_at", "STRING(MAX)", false, "OKF v0.3 §5.3: generated.at; bounds current verifications"},
 }
 
 // edgeColumns is the fixed Edges column order (OQ-7: single LINKS label, link
@@ -393,6 +401,7 @@ func (p *Projection) NodesCSV() []byte {
 			string(n.Tier),
 			strconv.FormatBool(n.Stale),
 			n.StaleAfter,
+			n.GeneratedAt,
 		})
 	}
 	return writeCSV(columnNames(nodeColumns), rows)
@@ -455,6 +464,7 @@ func (p *Projection) nodeValueTuples() []string {
 			sqlString(string(n.Tier)),
 			sqlBool(n.Stale),
 			sqlNullableDate(n.StaleAfter),
+			sqlNullableString(n.GeneratedAt),
 		}
 		tuples = append(tuples, "("+strings.Join(vals, ", ")+")")
 	}

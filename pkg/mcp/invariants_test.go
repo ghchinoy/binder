@@ -66,7 +66,7 @@ func TestInvalidActorExemplarTracksLiveVersion(t *testing.T) {
 	res := callTool(t, "convert", map[string]any{
 		"src":         richCorpus,
 		"dry_run":     true,
-		"verified_by": "agent:bot",
+		"verified_by": "not-an-actor",
 	})
 	if !res.IsError {
 		t.Fatalf("invalid verified_by must be a tool error, got success: %s", toolText(t, res))

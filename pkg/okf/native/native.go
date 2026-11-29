@@ -30,8 +30,10 @@ package native
 import (
 	"bytes"
 	"fmt"
+	"net/url"
 	"path"
 	"reflect"
+	"regexp"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -927,20 +929,31 @@ func (c *Codec) ExtractLinks(fromConceptID, body string) []okf.Link {
 			TargetID:  id,
 			Text:      l.Text,
 			Resolved:  ok,
+			Origin:    "link",
 		})
 	}
 	return out
 }
 
-// ResolveLink resolves a raw markdown target to a bundle-relative concept ID.
-// External (scheme/anchor-only), reserved (index.md/log.md), and non-.md
-// targets are unresolvable as concept IDs (issue #251).
+var uriSchemeRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
+
+// ResolveLink resolves a raw markdown target (or §6.2 path field) to a
+// bundle-relative concept ID per OKF v0.3 §6. URI-scheme targets, anchor-only
+// targets, reserved files (index.md/log.md; issue #251), non-.md targets, and
+// paths escaping above the bundle root are unresolvable. RFC 3986
+// percent-encoding (e.g. my%20concept.md) is decoded.
 func (c *Codec) ResolveLink(fromConceptID, rawTarget string) (string, bool) {
 	target := strings.TrimSpace(rawTarget)
 	if hash := strings.IndexByte(target, '#'); hash >= 0 {
 		target = target[:hash]
 	}
-	if target == "" || isExternal(target) || !strings.HasSuffix(target, ".md") {
+	if target == "" || isExternal(target) {
+		return "", false
+	}
+	if unescaped, err := url.PathUnescape(target); err == nil {
+		target = unescaped
+	}
+	if !strings.HasSuffix(target, ".md") {
 		return "", false
 	}
 	fromRel, err := c.RelFromConceptID(fromConceptID)
@@ -951,23 +964,27 @@ func (c *Codec) ResolveLink(fromConceptID, rawTarget string) (string, bool) {
 	if strings.HasPrefix(target, "/") {
 		resolved = path.Clean(target)
 	} else {
-		resolved = path.Clean(path.Join("/"+path.Dir(fromRel), target))
+		// Resolve relative to the containing file's directory and reject any path
+		// that escapes above the bundle root (spec §6).
+		joined := path.Join(path.Dir(fromRel), target)
+		cleaned := path.Clean(joined)
+		if cleaned == ".." || strings.HasPrefix(cleaned, "../") {
+			return "", false
+		}
+		resolved = cleaned
 	}
 	if c.IsReservedFile(resolved) {
 		return "", false
 	}
 	id := strings.TrimPrefix(strings.TrimSuffix(resolved, ".md"), "/")
-	if id == "" || strings.HasPrefix(id, "..") {
+	if id == "" || id == ".." || strings.HasPrefix(id, "../") {
 		return "", false
 	}
 	return id, true
 }
 
 func isExternal(target string) bool {
-	if i := strings.Index(target, "://"); i > 0 {
-		return true
-	}
-	return strings.HasPrefix(target, "mailto:")
+	return uriSchemeRE.MatchString(target)
 }
 
 func normalizeConceptID(id string) string {

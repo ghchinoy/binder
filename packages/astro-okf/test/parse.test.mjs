@@ -61,7 +61,7 @@ test("#164 case E: a top-level YAML scalar throws, not silently emptied", () => 
 
 test("#164 case A (positive control): valid human-reviewed frontmatter still parses and derives human-reviewed", () => {
   const { data, hasFrontmatter } = splitFrontmatter(
-    "---\ntype: Note\nverified:\n  - by: human:alice\n---\n\n# Body\n",
+    "---\ntype: Note\nverified:\n  - by: human:alice\n    at: \"2026-06-01T00:00:00Z\"\n---\n\n# Body\n",
   );
   assert.equal(hasFrontmatter, true);
   assert.equal(data.type, "Note");

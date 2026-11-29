@@ -110,16 +110,19 @@ func (p *Projection) NodeVerifiedCSV() []byte {
 // otherwise stale iff as_of >= stale_after.
 const derivationViewSQL = `-- derivation.sql — offline tier/stale recomputation (binder project).
 -- Recomputes the trust tier and staleness from the STORED FACTS
--- (Nodes.stale_after + the NodeVerified child table), so no consumer is stuck
--- with the frozen snapshot in Nodes.tier / Nodes.stale. This is a real
--- derivation over the attestations, not a copy of the frozen scalar.
+-- (Nodes.stale_after + Nodes.generated_at + the NodeVerified child table), so
+-- no consumer is stuck with the frozen snapshot in Nodes.tier / Nodes.stale.
+-- This is a real derivation over the current attestations (OKF v0.3 §5.3), not
+-- a copy of the frozen scalar.
 --
---   tier : 'unverified'        when the node has no NodeVerified rows
---          'human-reviewed'    when any NodeVerified.is_human is TRUE
+--   tier : 'unverified'        when the node has no current NodeVerified rows
+--          'human-reviewed'    when any current NodeVerified.is_human is TRUE
 --          'machine-confirmed' otherwise
---          (mirrors okf.TrustTier over verified[])
+--          where current means by != '' AND at != '' AND
+--          (Nodes.generated_at IS NULL OR at >= Nodes.generated_at)
+--          (mirrors okfrules.TrustTier over verified[])
 --   stale: stale_after IS NOT NULL AND <as_of> >= stale_after
---          (mirrors okf.IsStale; a node without stale_after is never stale)
+--          (mirrors okfrules.IsStale; a node without stale_after is never stale)
 --
 -- The view recomputes as of CURRENT_DATE(). To recompute for any chosen date,
 -- replace CURRENT_DATE() with a DATE literal, e.g. DATE '2026-08-18'.
@@ -135,11 +138,15 @@ SELECT
 FROM Nodes AS n
 LEFT JOIN (
   SELECT
-    node_key,
+    nv.node_key,
     COUNT(*) AS verified_count,
-    COUNTIF(is_human) AS human_count
-  FROM NodeVerified
-  GROUP BY node_key
+    COUNTIF(nv.is_human) AS human_count
+  FROM NodeVerified AS nv
+  JOIN Nodes AS n2 ON n2.node_key = nv.node_key
+  WHERE nv.by != ''
+    AND nv.at != ''
+    AND (n2.generated_at IS NULL OR n2.generated_at = '' OR nv.at >= n2.generated_at)
+  GROUP BY nv.node_key
 ) AS v ON v.node_key = n.node_key;
 `
 
@@ -150,35 +157,51 @@ func (p *Projection) DerivationView() []byte {
 }
 
 // RecomputeTier is the Go statement of exactly what DerivationView()'s CASE
-// computes: the trust tier reconstructed from stored NodeVerified rows ALONE.
-// Proven by test to equal okfrules.TrustTier for the same concept, so the frozen
-// Nodes.tier is exactly reconstructible from the child table (never a stored or
-// fabricated trust fact).
-func RecomputeTier(rows []NodeVerifiedRow) okfrules.Tier {
-	if len(rows) == 0 {
-		return okfrules.TierUnverified
+// computes: the trust tier reconstructed from stored NodeVerified rows and the
+// node's generated_at timestamp (OKF v0.3 §5.3 current-only verifications).
+// When generatedAt is empty, all complete rows (non-empty by and valid RFC 3339
+// at) are current. Proven by test to equal okfrules.TrustTier for the same
+// concept, so the frozen Nodes.tier is exactly reconstructible from stored facts.
+func RecomputeTier(rows []NodeVerifiedRow, generatedAt ...string) okfrules.Tier {
+	var genAt string
+	if len(generatedAt) > 0 {
+		genAt = generatedAt[0]
 	}
+	genTime, hasGen := okfrules.ParseOKFTimestamp(genAt)
+	tier := okfrules.TierUnverified
 	for _, r := range rows {
+		if r.By == "" || r.At == "" {
+			continue
+		}
+		verTime, ok := okfrules.ParseOKFTimestamp(r.At)
+		if !ok {
+			continue
+		}
+		if hasGen && verTime.Before(genTime) {
+			continue
+		}
 		if r.IsHuman {
 			return okfrules.TierHumanReviewed
 		}
+		tier = okfrules.TierMachineConfirmed
 	}
-	return okfrules.TierMachineConfirmed
+	return tier
 }
 
 // RecomputeStale is the Go statement of DerivationView()'s stale expression:
 // staleness reconstructed from the stored stale_after column and a chosen as-of
-// date. Proven by test to equal okfrules.IsStale. A node without stale_after is never
-// stale; otherwise stale iff asOf >= staleAfter (ISO dates compare lexically =
-// chronologically; an ISO 8601 datetime is compared by its YYYY-MM-DD prefix
-// when asOf is a bare date, matching okfrules.IsStale).
+// date (OKF v0.3 §5.5: unparseable stale_after fails closed as true).
 func RecomputeStale(staleAfter, asOf string) bool {
-	sa := staleAfter
-	if sa == "" {
+	if staleAfter == "" {
 		return false
 	}
-	if len(asOf) == 10 && len(sa) > 10 && sa[10] == 'T' {
-		sa = sa[:10]
+	saTime, ok := okfrules.ParseOKFTimestamp(staleAfter)
+	if !ok {
+		return true
 	}
-	return asOf >= sa
+	asOfTime, ok := okfrules.ParseOKFTimestamp(asOf)
+	if !ok {
+		return true
+	}
+	return !asOfTime.Before(saTime)
 }

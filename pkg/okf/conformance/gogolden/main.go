@@ -46,8 +46,9 @@ type corpus struct {
 	} `json:"frontmatter"`
 	Actors []string `json:"actors"`
 	Tiers  []struct {
-		Name     string `json:"name"`
-		Verified []struct {
+		Name        string `json:"name"`
+		GeneratedAt string `json:"generatedAt,omitempty"`
+		Verified    []struct {
 			By string `json:"by"`
 			At string `json:"at,omitempty"`
 		} `json:"verified"`
@@ -167,6 +168,9 @@ func main() {
 
 	for _, tc := range c.Tiers {
 		fm := &okf.OrderedMap{}
+		if tc.GeneratedAt != "" {
+			fm.Set("generated", map[string]any{"by": "reference_agent/gemini-2.5-pro", "at": tc.GeneratedAt})
+		}
 		if len(tc.Verified) > 0 {
 			list := make([]any, 0, len(tc.Verified))
 			for _, v := range tc.Verified {

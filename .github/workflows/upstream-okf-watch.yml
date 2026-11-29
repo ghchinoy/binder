@@ -1,0 +1,51 @@
+name: Upstream OKF Watch
+
+# Weekly check comparing scripts/upstream-okf.json against live
+# open-knowledge-format/open-knowledge-format SPEC.md and okfcli/okf releases.
+# Never blocks PRs; runs only on schedule or manual dispatch.
+on:
+  schedule:
+    - cron: "0 14 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check-upstream:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Compare pinned OKF manifest against upstream
+        id: check
+        continue-on-error: true
+        run: |
+          set +e
+          OUT="$(bash scripts/check-upstream-okf.sh 2>&1)"
+          RC=$?
+          echo "$OUT"
+          {
+            echo "status=$RC"
+            echo "report<<EOF"
+            echo "$OUT"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          exit "$RC"
+
+      - name: Open or update tracking issue on drift
+        if: steps.check.outputs.status != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPORT: ${{ steps.check.outputs.report }}
+        run: |
+          TITLE="upstream: OKF spec or okfcli/okf update detected"
+          EXISTING="$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')"
+          BODY="$(printf 'Automated weekly check detected upstream OKF changes:\n\n~~~text\n%s\n~~~\n\nReview the diff, run okf-migrate, and update scripts/upstream-okf.json once aligned.\n' "$REPORT")"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi

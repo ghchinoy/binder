@@ -10,9 +10,9 @@ import (
 	"github.com/ghchinoy/binder/pkg/okf"
 )
 
-// IndexOptions toggles the additive, opt-in catalog rendering added by issue #9.
-// The zero value (all false) makes GenerateIndexes byte-identical to its prior
-// behaviour, so unset flags never change existing output.
+// IndexOptions toggles the additive, opt-in catalog rendering added by issue #9
+// and carries optional OKF v0.3 §8.1 root index.md bundle metadata.
+// The zero value makes GenerateIndexes emit only okf_version in root index.md.
 type IndexOptions struct {
 	// GroupByType appends a "# Catalog" section to the ROOT index.md only,
 	// listing every concept grouped under "## <type>" subheaders. It is purely
@@ -27,6 +27,21 @@ type IndexOptions struct {
 	// of the concept's outbound resolved edges (its dependency links). Requires
 	// GroupByType; empty outbound sets render nothing.
 	IncludeGraph bool
+
+	// RootOriginalFrontmatter, when non-empty, is re-emitted verbatim as the
+	// root index.md frontmatter block when regenerating indexes (OKF v0.3 §8.1
+	// MUST: producers regenerating index.md MUST keep existing root frontmatter,
+	// including title, description, license, and x-* extension keys).
+	RootOriginalFrontmatter []byte
+	// RootMetadata holds parsed root index.md frontmatter used if
+	// RootOriginalFrontmatter is nil.
+	RootMetadata *okf.OrderedMap
+
+	// Title, Description, and License populate optional OKF v0.3 §8.1 bundle
+	// metadata in the root index.md frontmatter when converting a corpus.
+	Title       string
+	Description string
+	License     string
 }
 
 // maxCatalogEdges bounds how many backlink/graph annotations render under a
@@ -82,7 +97,7 @@ func GenerateIndexes(concepts []*okf.Concept, version okf.SpecVersion, opts Inde
 
 	out := make(map[string][]byte, len(dirs))
 	for d := range dirs {
-		content := renderIndex(d, dirConcepts[d], sortedChildren(childDirs[d]), version)
+		content := renderIndex(d, dirConcepts[d], sortedChildren(childDirs[d]), version, opts)
 		out[indexPath(d)] = content
 	}
 
@@ -190,16 +205,37 @@ func writeCatalogEdges(b *strings.Builder, label string, edges []graph.Edge, inb
 	}
 }
 
-func renderIndex(dir string, concepts []*okf.Concept, subdirs []string, version okf.SpecVersion) []byte {
+func renderIndex(dir string, concepts []*okf.Concept, subdirs []string, version okf.SpecVersion, opts IndexOptions) []byte {
 	ordered := append([]*okf.Concept(nil), concepts...)
 	sort.Slice(ordered, func(i, j int) bool { return ordered[i].RelPath < ordered[j].RelPath })
 
 	var b strings.Builder
 	if dir == "" {
 		// Root index: the only legal location for okf_version (spec §12) and the
-		// only index that carries frontmatter (spec §8).
+		// only index that carries frontmatter (spec §8 / §8.1).
+		// Per OKF v0.3 §8.1, regenerating index.md MUST preserve existing root
+		// frontmatter verbatim when present.
 		b.WriteString("---\n")
-		b.WriteString("okf_version: \"" + string(version) + "\"\n")
+		if len(opts.RootOriginalFrontmatter) > 0 {
+			b.Write(opts.RootOriginalFrontmatter)
+			if opts.RootOriginalFrontmatter[len(opts.RootOriginalFrontmatter)-1] != '\n' {
+				b.WriteByte('\n')
+			}
+		} else {
+			if version == "" {
+				version = okf.DefaultSpecVersion
+			}
+			b.WriteString("okf_version: \"" + string(version) + "\"\n")
+			if t := strings.TrimSpace(opts.Title); t != "" {
+				fmt.Fprintf(&b, "title: %q\n", t)
+			}
+			if d := strings.TrimSpace(opts.Description); d != "" {
+				fmt.Fprintf(&b, "description: %q\n", d)
+			}
+			if lic := strings.TrimSpace(opts.License); lic != "" {
+				fmt.Fprintf(&b, "license: %q\n", lic)
+			}
+		}
 		b.WriteString("---\n\n")
 	}
 

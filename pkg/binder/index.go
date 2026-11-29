@@ -69,9 +69,11 @@ func (s *Service) Index(ctx context.Context, req IndexRequest) (IndexResult, err
 	res := IndexResult{DryRun: req.DryRun, Warnings: UnparsedWarnings(b)}
 
 	indexes := convert.GenerateIndexes(b.Concepts, b.OKFVersion, convert.IndexOptions{
-		GroupByType:      req.GroupByType,
-		IncludeBacklinks: req.IncludeBacklinks,
-		IncludeGraph:     req.IncludeGraph,
+		GroupByType:             req.GroupByType,
+		IncludeBacklinks:        req.IncludeBacklinks,
+		IncludeGraph:            req.IncludeGraph,
+		RootMetadata:            b.RootMetadata,
+		RootOriginalFrontmatter: b.RootOriginalFrontmatter,
 	})
 
 	rels := make([]string, 0, len(indexes))

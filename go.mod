@@ -3,7 +3,7 @@ module github.com/ghchinoy/binder
 go 1.26.1
 
 require (
-	github.com/ghchinoy/okf-proto v0.1.0
+	github.com/ghchinoy/okf-proto v0.2.0
 	github.com/google/go-cmp v0.7.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/spf13/cobra v1.10.2

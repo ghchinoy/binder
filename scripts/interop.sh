@@ -7,7 +7,7 @@
 # Also produces the "opens with edges visible" evidence via `okf graph`.
 #
 # Requires: the `okf` binary on PATH (or in $GOBIN / $(go env GOPATH)/bin).
-#   go install github.com/okfcli/okf/cmd/okf@v0.5.0
+#   go install github.com/okfcli/okf/cmd/okf@v0.5.2
 #
 # Exit 0 only if every EXPECTED agreement holds.
 
@@ -31,7 +31,7 @@ if [[ -z "$OKF" ]]; then
 fi
 if [[ -z "$OKF" ]]; then
   echo "FAIL: external validator 'okf' not found."
-  echo "      install with: go install github.com/okfcli/okf/cmd/okf@v0.5.0"
+  echo "      install with: go install github.com/okfcli/okf/cmd/okf@v0.5.2"
   exit 127
 fi
 

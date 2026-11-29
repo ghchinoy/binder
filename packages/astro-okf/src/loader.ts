@@ -19,7 +19,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Loader, LoaderContext } from "astro/loaders";
 
 import { normalizeActorstamp, normalizeActorstamps, splitFrontmatter } from "./parse.js";
-import { deriveTier, isHumanActor, isStale, toISODay, type Actorstamp, type Tier } from "./trust.js";
+import {
+  currentVerifications,
+  deriveTier,
+  isHumanActor,
+  isStale,
+  toISODay,
+  type Actorstamp,
+  type Tier,
+} from "./trust.js";
 
 /** Options accepted by {@link okfLoader}. */
 export interface OkfLoaderOptions {
@@ -113,8 +121,9 @@ export function okfLoader(options: OkfLoaderOptions): Loader {
         const raw = await readFile(file, "utf8");
         let frontmatter: Record<string, unknown>;
         let body: string;
+        let hasFrontmatter: boolean;
         try {
-          ({ data: frontmatter, body } = splitFrontmatter(raw));
+          ({ data: frontmatter, body, hasFrontmatter } = splitFrontmatter(raw));
         } catch (err) {
           // splitFrontmatter throws on malformed frontmatter (issue #164). It
           // is called in this loop with no id of its own, so name the offending
@@ -125,21 +134,40 @@ export function okfLoader(options: OkfLoaderOptions): Loader {
           throw new Error(`astro-okf: ${id}.md: ${detail}`, { cause: err });
         }
 
+        // Spec §3.2 rule 2 (OKF v0.3): a non-reserved .md file without
+        // frontmatter or without a non-empty `type` (e.g. README.md, AGENTS.md,
+        // SKILL.md) is not a concept — skip it cleanly with a warning instead of
+        // failing the bundle load.
+        const rawType = typeof frontmatter.type === "string" ? frontmatter.type.trim() : "";
+        if (!hasFrontmatter || rawType === "") {
+          logger.warn(`Skipping non-concept markdown file ${id}.md (missing frontmatter or type, spec §3.2)`);
+          continue;
+        }
+
         const verified = normalizeActorstamps(frontmatter.verified);
         const generated = normalizeActorstamp(frontmatter.generated);
         const staleAfter = typeof frontmatter.stale_after === "string" ? frontmatter.stale_after : undefined;
-        const tier = deriveTier(verified);
+        const current = currentVerifications(verified, generated?.at);
+        const tier = deriveTier(verified, generated?.at);
 
         const derived: OkfDerived = {
           kind: "concept",
           tier,
-          tierBasis: tierBasisFor(tier, verified),
+          tierBasis: tierBasisFor(tier, current),
           stale: isStale(staleAfter, evaluatedOn),
           evaluatedOn,
         };
         if (staleAfter !== undefined) derived.staleAfter = staleAfter;
 
         const merged: Record<string, unknown> = { ...frontmatter, _okf: derived };
+        // Spec §11.2 single-item coercion for tags and sources (never split scalar tags on commas).
+        if (typeof frontmatter.tags === "string") {
+          const single = frontmatter.tags.trim();
+          merged.tags = single === "" ? undefined : [single];
+        }
+        if (frontmatter.sources && typeof frontmatter.sources === "object" && !Array.isArray(frontmatter.sources)) {
+          merged.sources = [frontmatter.sources];
+        }
         // Write the normalized §5.2 shapes back so the schema and every
         // template see one spelling, whichever the bundle used.
         if (verified !== undefined) merged.verified = verified;

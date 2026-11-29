@@ -16,7 +16,7 @@
         },
         "counts": {
           "nodes": 9,
-          "edges": 15
+          "edges": 25
         },
         "node_labels": [
           {
@@ -78,11 +78,12 @@
         "edge_labels": [
           {
             "label": "LINKS",
-            "count": 15,
+            "count": 25,
             "properties": [
               "from",
               "to",
-              "text"
+              "text",
+              "origin"
             ]
           }
         ]

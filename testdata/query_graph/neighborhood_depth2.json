@@ -50,6 +50,34 @@
         "type": "Metric",
         "tier": "human-reviewed",
         "stale": false
+      },
+      {
+        "id": "policies/margin-standard",
+        "title": "Acme Retail — Cost Allocation & Margin Standard (FY2026)",
+        "type": "Policy",
+        "tier": "human-reviewed",
+        "stale": false
+      },
+      {
+        "id": "policies/revenue-recognition",
+        "title": "Acme Retail — Revenue Recognition Policy (FY2026)",
+        "type": "Policy",
+        "tier": "human-reviewed",
+        "stale": false
+      },
+      {
+        "id": "skills/run-on-bq",
+        "title": "Run an Attested Computation on BigQuery",
+        "type": "Skill",
+        "tier": "unverified",
+        "stale": false
+      },
+      {
+        "id": "tables/orders",
+        "title": "Customer Orders",
+        "type": "BigQuery Table",
+        "tier": "human-reviewed",
+        "stale": false
       }
     ],
     "edges": [
@@ -57,6 +85,42 @@
         "from": "computations/gross-margin-period",
         "to": "computations/revenue-ytd",
         "text": "computations/revenue-ytd.md"
+      },
+      {
+        "from": "computations/gross-margin-period",
+        "to": "policies/margin-standard",
+        "text": "sources.resource",
+        "origin": "path_field:sources.resource"
+      },
+      {
+        "from": "computations/gross-margin-period",
+        "to": "policies/revenue-recognition",
+        "text": "sources.resource",
+        "origin": "path_field:sources.resource"
+      },
+      {
+        "from": "computations/gross-margin-period",
+        "to": "skills/run-on-bq",
+        "text": "executor.resource",
+        "origin": "path_field:executor.resource"
+      },
+      {
+        "from": "computations/revenue-ytd",
+        "to": "policies/revenue-recognition",
+        "text": "sources.resource",
+        "origin": "path_field:sources.resource"
+      },
+      {
+        "from": "computations/revenue-ytd",
+        "to": "skills/run-on-bq",
+        "text": "executor.resource",
+        "origin": "path_field:executor.resource"
+      },
+      {
+        "from": "computations/revenue-ytd",
+        "to": "tables/orders",
+        "text": "sources.resource",
+        "origin": "path_field:sources.resource"
       },
       {
         "from": "metrics/gross-margin",
@@ -79,6 +143,18 @@
         "text": "Revenue"
       },
       {
+        "from": "metrics/gross-margin",
+        "to": "policies/margin-standard",
+        "text": "sources.resource",
+        "origin": "path_field:sources.resource"
+      },
+      {
+        "from": "metrics/gross-margin",
+        "to": "policies/revenue-recognition",
+        "text": "sources.resource",
+        "origin": "path_field:sources.resource"
+      },
+      {
         "from": "metrics/gross-margin-legacy",
         "to": "metrics/gross-margin",
         "text": "metrics/gross-margin.md"
@@ -87,6 +163,58 @@
         "from": "metrics/revenue",
         "to": "computations/revenue-ytd",
         "text": "computations/revenue-ytd.md"
+      },
+      {
+        "from": "metrics/revenue",
+        "to": "policies/revenue-recognition",
+        "text": "sources.resource",
+        "origin": "path_field:sources.resource"
+      },
+      {
+        "from": "policies/margin-standard",
+        "to": "computations/gross-margin-period",
+        "text": "computations/gross-margin-period"
+      },
+      {
+        "from": "policies/margin-standard",
+        "to": "metrics/gross-margin",
+        "text": "metrics/gross-margin"
+      },
+      {
+        "from": "policies/margin-standard",
+        "to": "metrics/gross-margin-legacy",
+        "text": "metrics/gross-margin-legacy"
+      },
+      {
+        "from": "policies/revenue-recognition",
+        "to": "computations/gross-margin-period",
+        "text": "computations/gross-margin-period"
+      },
+      {
+        "from": "policies/revenue-recognition",
+        "to": "computations/revenue-ytd",
+        "text": "computations/revenue-ytd"
+      },
+      {
+        "from": "policies/revenue-recognition",
+        "to": "metrics/gross-margin",
+        "text": "metrics/gross-margin"
+      },
+      {
+        "from": "policies/revenue-recognition",
+        "to": "metrics/revenue",
+        "text": "metrics/revenue"
+      },
+      {
+        "from": "policies/revenue-recognition",
+        "to": "tables/orders",
+        "text": "tables/orders"
+      },
+      {
+        "from": "tables/orders",
+        "to": "policies/revenue-recognition",
+        "text": "sources.resource",
+        "origin": "path_field:sources.resource"
       }
     ],
     "depths": [
@@ -107,7 +235,23 @@
         "depth": 1
       },
       {
+        "id": "policies/margin-standard",
+        "depth": 1
+      },
+      {
+        "id": "policies/revenue-recognition",
+        "depth": 1
+      },
+      {
         "id": "computations/revenue-ytd",
+        "depth": 2
+      },
+      {
+        "id": "skills/run-on-bq",
+        "depth": 2
+      },
+      {
+        "id": "tables/orders",
         "depth": 2
       }
     ],

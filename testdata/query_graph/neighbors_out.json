@@ -35,6 +35,20 @@
         "type": "Metric",
         "tier": "human-reviewed",
         "stale": false
+      },
+      {
+        "id": "policies/margin-standard",
+        "title": "Acme Retail — Cost Allocation & Margin Standard (FY2026)",
+        "type": "Policy",
+        "tier": "human-reviewed",
+        "stale": false
+      },
+      {
+        "id": "policies/revenue-recognition",
+        "title": "Acme Retail — Revenue Recognition Policy (FY2026)",
+        "type": "Policy",
+        "tier": "human-reviewed",
+        "stale": false
       }
     ],
     "edges": [
@@ -57,6 +71,18 @@
         "from": "metrics/gross-margin",
         "to": "metrics/revenue",
         "text": "Revenue"
+      },
+      {
+        "from": "metrics/gross-margin",
+        "to": "policies/margin-standard",
+        "text": "sources.resource",
+        "origin": "path_field:sources.resource"
+      },
+      {
+        "from": "metrics/gross-margin",
+        "to": "policies/revenue-recognition",
+        "text": "sources.resource",
+        "origin": "path_field:sources.resource"
       }
     ],
     "truncated": false,

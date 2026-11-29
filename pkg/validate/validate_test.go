@@ -48,29 +48,65 @@ func TestValidateGoldenBundles(t *testing.T) {
 }
 
 func TestValidateHardFailures(t *testing.T) {
-	t.Run("missing type is an error (§11.2)", func(t *testing.T) {
+	t.Run("v0.2: missing type is an error (§11.2)", func(t *testing.T) {
 		dir := writeBundle(t, map[string]string{
 			"a.md": "---\ntitle: No Type\n---\n\nbody\n",
 		})
-		res, err := validate.Bundle(dir, native.New(), okf.DefaultSpecVersion)
+		res, err := validate.Bundle(dir, native.New(), okf.SpecVersion("0.2"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if res.Conformant() {
-			t.Fatal("bundle with a typeless concept must not be conformant")
+			t.Fatal("v0.2 bundle with a typeless concept must not be conformant")
 		}
 	})
 
-	t.Run("unparseable frontmatter is an error (§11.1)", func(t *testing.T) {
+	t.Run("v0.2: missing frontmatter is an error (§11.1)", func(t *testing.T) {
 		dir := writeBundle(t, map[string]string{
 			"a.md": "no frontmatter at all\n",
+		})
+		res, err := validate.Bundle(dir, native.New(), okf.SpecVersion("0.2"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Conformant() {
+			t.Fatal("v0.2 bundle with missing frontmatter must not be conformant")
+		}
+	})
+
+	t.Run("v0.3: unparseable YAML frontmatter is a hard error (§11.1)", func(t *testing.T) {
+		dir := writeBundle(t, map[string]string{
+			"index.md": "---\nokf_version: \"0.3\"\n---\n",
+			"bad.md":   "---\ntitle: Unquoted: Colon\n---\n\nbody\n",
 		})
 		res, err := validate.Bundle(dir, native.New(), okf.DefaultSpecVersion)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if res.Conformant() {
-			t.Fatal("bundle with unparseable frontmatter must not be conformant")
+			t.Fatal("v0.3 bundle with unparseable frontmatter must not be conformant")
+		}
+	})
+
+	t.Run("v0.3: non-concept .md files without frontmatter or type are skipped with advisory (§3.2/§11.1)", func(t *testing.T) {
+		dir := writeBundle(t, map[string]string{
+			"index.md":  "---\nokf_version: \"0.3\"\n---\n",
+			"README.md": "# Repo README\n\nNo frontmatter.\n",
+			"SKILL.md":  "---\nname: okf-skill\ndescription: No type key\n---\n\nSkill body.\n",
+			"a.md":      "---\ntype: Note\ntitle: A\n---\n\nBody.\n",
+		})
+		res, err := validate.Bundle(dir, native.New(), okf.DefaultSpecVersion)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res.Conformant() {
+			t.Fatalf("v0.3 bundle with README.md / SKILL.md must be conformant, got errors: %v", res.Errors())
+		}
+		if res.NumConcepts != 1 {
+			t.Errorf("NumConcepts = %d, want 1 (README.md and SKILL.md skipped)", res.NumConcepts)
+		}
+		if len(res.Advisories()) != 2 {
+			t.Errorf("Advisories = %v, want 2 non-concept skip warnings", res.Advisories())
 		}
 	})
 
@@ -94,31 +130,49 @@ func TestValidateHardFailures(t *testing.T) {
 	})
 }
 
-// TestReservedStructureUnchecked pins the scope contract for #77 item 1: the
-// validator counts reserved files but does not examine their structure, so the
-// Result must report that fact (ReservedStructureChecked=false) rather than let
-// a `conformant` verdict imply a surface it never inspected. When structural
-// validation of reserved files lands (#77 item 2, v0.4.0) this expectation is
-// what flips.
-func TestReservedStructureUnchecked(t *testing.T) {
-	dir := writeBundle(t, map[string]string{
-		"a.md":     "---\ntype: concept\ntitle: A\n---\n\nBody\n",
-		"index.md": "arbitrary garbage, no structure\n",
-		"log.md":   "arbitrary garbage, no structure\n",
+// TestReservedStructureChecked pins §8/§9 reserved-file structural validation
+// (issue #94): ReservedStructureChecked is now true, valid reserved files pass,
+// and disallowed frontmatter on subdirectory index.md / log.md or non-ISO log
+// headings fail conformance.
+func TestReservedStructureChecked(t *testing.T) {
+	t.Run("valid reserved files pass with ReservedStructureChecked=true", func(t *testing.T) {
+		dir := writeBundle(t, map[string]string{
+			"a.md":     "---\ntype: concept\ntitle: A\n---\n\nBody\n",
+			"index.md": "---\nokf_version: \"0.3\"\ntitle: Sample\n---\n\n# Concepts\n",
+			"log.md":   "# Log\n\n## 2026-11-28\n\n* **Creation**: Initial bundle.\n",
+		})
+		res, err := validate.Bundle(dir, native.New(), okf.DefaultSpecVersion)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res.Conformant() {
+			t.Fatalf("valid reserved files must be conformant: %v", res.Errors())
+		}
+		if res.NumReserved != 2 {
+			t.Fatalf("NumReserved = %d, want 2", res.NumReserved)
+		}
+		if !res.ReservedStructureChecked {
+			t.Error("ReservedStructureChecked = false, want true")
+		}
 	})
-	res, err := validate.Bundle(dir, native.New(), okf.DefaultSpecVersion)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !res.Conformant() {
-		t.Fatalf("garbage reserved files must not reject (never-reject): %v", res.Errors())
-	}
-	if res.NumReserved != 2 {
-		t.Fatalf("NumReserved = %d, want 2", res.NumReserved)
-	}
-	if res.ReservedStructureChecked {
-		t.Error("ReservedStructureChecked = true, want false: reserved-file structure is not examined in this release")
-	}
+
+	t.Run("frontmatter on log.md and subdir index.md and non-ISO log date fail (§8/§9/§11.1)", func(t *testing.T) {
+		dir := writeBundle(t, map[string]string{
+			"a.md":         "---\ntype: concept\ntitle: A\n---\n\nBody\n",
+			"sub/index.md": "---\nokf_version: \"0.3\"\n---\n\n# Sub\n",
+			"log.md":       "---\ntitle: Illegal\n---\n\n# Log\n\n## Nov 28 2026\n",
+		})
+		res, err := validate.Bundle(dir, native.New(), okf.DefaultSpecVersion)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Conformant() {
+			t.Fatal("reserved-file violations must fail conformance")
+		}
+		if len(res.Errors()) != 3 {
+			t.Errorf("expected 3 reserved-file errors (subdir index fm, log fm, bad log date), got %d: %v", len(res.Errors()), res.Errors())
+		}
+	})
 }
 
 func TestValidateNeverRejectsOptional(t *testing.T) {

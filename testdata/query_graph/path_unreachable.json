@@ -5,7 +5,7 @@
   "result": {
     "op": "path",
     "query": {
-      "from": "tables/orders",
+      "from": "skills/run-on-bq",
       "to": "metrics/gross-margin",
       "max_depth": 5,
       "direction": "out"

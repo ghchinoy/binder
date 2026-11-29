@@ -125,10 +125,14 @@ func TestTrustDerivations(t *testing.T) {
 		t.Error("no stale_after ⇒ never stale")
 	}
 
-	// Attested derives from type, never stored.
-	att := parse("---\ntype: Attested Computation\nruntime: python:3.12\n---\n# a\n")
+	// Attested derives from type + runtime + attester.resource (OKF v0.3 §10.2), never stored.
+	att := parse("---\ntype: Attested Computation\nruntime: python:3.12\nattester:\n  resource: /attesters/check.py\n---\n# a\n")
 	if !att.Trust.Attested {
-		t.Error("Attested Computation type should derive Attested=true")
+		t.Error("Attested Computation with runtime + attester should derive Attested=true")
+	}
+	noAttester := parse("---\ntype: Attested Computation\nruntime: python:3.12\n---\n# a\n")
+	if noAttester.Trust.Attested {
+		t.Error("Attested Computation missing attester must derive Attested=false (v0.3 §10.2)")
 	}
 }
 

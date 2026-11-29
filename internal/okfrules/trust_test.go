@@ -57,19 +57,36 @@ func TestProjectTrustGeneratedAndSources(t *testing.T) {
 }
 
 func TestTrustTier(t *testing.T) {
+	const at = "2026-06-01T00:00:00Z"
 	cases := []struct {
 		name string
 		fm   *okf.OrderedMap
 		want Tier
 	}{
 		{"no verified", NewOrderedMap(), TierUnverified},
-		{"machine only", fmFrom("verified", []any{map[string]any{"by": "process:nightly"}}), TierMachineConfirmed},
-		{"agent only", fmFrom("verified", []any{map[string]any{"by": "reference_agent/gemini"}}), TierMachineConfirmed},
+		{"machine only", fmFrom("verified", []any{map[string]any{"by": "process:nightly", "at": at}}), TierMachineConfirmed},
+		{"agent only", fmFrom("verified", []any{map[string]any{"by": "reference_agent/gemini", "at": at}}), TierMachineConfirmed},
+		{"team only (non-human per §7)", fmFrom("verified", []any{map[string]any{"by": "team:finance", "at": at}}), TierMachineConfirmed},
 		{"has human", fmFrom("verified", []any{
-			map[string]any{"by": "process:nightly"},
-			map[string]any{"by": "human:alice"},
+			map[string]any{"by": "process:nightly", "at": at},
+			map[string]any{"by": "human:alice", "at": at},
 		}), TierHumanReviewed},
-		{"bare human mapping", fmFrom("verified", map[string]any{"by": "human:alice"}), TierHumanReviewed},
+		{"bare human mapping", fmFrom("verified", map[string]any{"by": "human:alice", "at": at}), TierHumanReviewed},
+		// OKF v0.3 §5.2/§5.3: missing 'at' is ignored; historical human review predating generated.at does not elevate active tier.
+		{"missing at ignored (§5.2)", fmFrom("verified", map[string]any{"by": "human:alice"}), TierUnverified},
+		{"historical human + current process -> machine-confirmed (§5.3)", fmFrom(
+			"generated", map[string]any{"by": "reference_agent/gemini-2.5-pro", "at": "2026-09-02T10:00:00Z"},
+			"verified", []any{
+				map[string]any{"by": "human:jsmith", "at": "2026-08-25T09:00:00Z"},
+				map[string]any{"by": "process:finance-nightly", "at": "2026-09-03T02:00:00Z"},
+			},
+		), TierMachineConfirmed},
+		{"only historical human -> unverified (§5.3)", fmFrom(
+			"generated", map[string]any{"by": "reference_agent/gemini-2.5-pro", "at": "2026-09-02T10:00:00Z"},
+			"verified", []any{
+				map[string]any{"by": "human:jsmith", "at": "2026-08-25T09:00:00Z"},
+			},
+		), TierUnverified},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -87,14 +104,17 @@ func TestIsStale(t *testing.T) {
 		today      string
 		want       bool
 	}{
-		{"", "2026-12-31", false},                         // no stale_after ⇒ never stale
-		{"2026-09-23", "2026-09-22", false},               // before (bare date)
-		{"2026-09-23", "2026-09-23", true},                // on the day (today >= stale_after)
-		{"2026-09-23", "2026-09-24", true},                // after
-		{"2026-09-23T00:00:00Z", "2026-09-22", false},     // before (ISO 8601 datetime)
-		{"2026-09-23T00:00:00Z", "2026-09-23", true},      // on the day (ISO 8601 datetime must be stale on that day)
-		{"2026-09-23T14:30:00+00:00", "2026-09-23", true}, // on the day with offset
-		{"2026-09-23T00:00:00Z", "2026-09-24", true},      // after (ISO 8601 datetime)
+		{"", "2026-12-31", false},                                   // no stale_after ⇒ never stale
+		{"2026-09-23", "2026-09-22", false},                         // before (bare date)
+		{"2026-09-23", "2026-09-23", true},                          // on the day (today >= stale_after)
+		{"2026-09-23", "2026-09-24", true},                          // after
+		{"2026-09-23T00:00:00Z", "2026-09-22", false},               // before (RFC 3339 datetime)
+		{"2026-09-23T00:00:00Z", "2026-09-23", true},                // at UTC midnight boundary
+		{"2026-09-23T14:30:00+00:00", "2026-09-23", false},          // after UTC midnight on same day
+		{"2026-09-23T14:30:00+00:00", "2026-09-23T14:30:00Z", true}, // exact instant match
+		{"2026-09-23T00:00:00Z", "2026-09-24", true},                // after (RFC 3339 datetime)
+		{"TBD", "2026-09-23", true},                                 // unparseable fails closed (v0.3 §5.5)
+		{"2026-09-24T12:00:00", "2026-09-23", true},                 // offset-less datetime fails closed (v0.3 §5)
 	}
 	for _, tc := range cases {
 		c := &okf.Concept{Trust: okf.TrustSignals{StaleAfter: tc.staleAfter}}
@@ -253,10 +273,11 @@ func TestParseRequiredTierAndBelowTier(t *testing.T) {
 		t.Errorf("unverified vs unverified reason = %q, want empty", got)
 	}
 
+	const at = "2026-06-01T00:00:00Z"
 	mc := &okf.Concept{
 		ID: "m",
 		Trust: okf.TrustSignals{
-			Verified: []okf.Actorstamp{{By: "binder/0.8.0"}, {By: "process:nightly"}},
+			Verified: []okf.Actorstamp{{By: "binder/0.8.0", At: at}, {By: "process:nightly", At: at}},
 		},
 	}
 	if got := TierShortfallReason(mc, TierMachineConfirmed); got != "" {
@@ -270,11 +291,23 @@ func TestParseRequiredTierAndBelowTier(t *testing.T) {
 	hr := &okf.Concept{
 		ID: "h",
 		Trust: okf.TrustSignals{
-			Verified: []okf.Actorstamp{{By: "human:alice"}},
+			Verified: []okf.Actorstamp{{By: "human:alice", At: at}},
 		},
 	}
 	if got := TierShortfallReason(hr, TierHumanReviewed); got != "" {
 		t.Errorf("human-reviewed vs human-reviewed reason = %q, want empty", got)
+	}
+
+	// Historical verification predating generated.at yields a clear v0.3 shortfall reason.
+	hist := &okf.Concept{
+		ID: "stale-review",
+		Trust: okf.TrustSignals{
+			Generated: &okf.Actorstamp{By: "reference_agent/gemini-2.5-pro", At: "2026-09-02T10:00:00Z"},
+			Verified:  []okf.Actorstamp{{By: "human:alice", At: "2026-08-25T09:00:00Z"}},
+		},
+	}
+	if got := TierShortfallReason(hist, TierHumanReviewed); !contains(got, "predate generated.at") {
+		t.Errorf("historical verification shortfall = %q, want message mentioning predate generated.at", got)
 	}
 }
 

@@ -3,9 +3,9 @@ name: okf-convert
 description: "Drive the binder CLI to ingest a plain-markdown corpus into a conformant Open Knowledge Format (OKF) v0.2 bundle, reasoning over binder's structured --json output rather than scraping prose. Use when asked to convert, ingest, or migrate a whole directory of markdown notes/docs into an OKF bundle, or to drive binder end-to-end (convert, validate, review). Teaches the ingestion-analysis judgment the deterministic converter cannot encode: detect binder and its JSON contract, dry-run and read the triage, convert for real, and validate for §11 conformance. Assumes the binder binary is installed: this is the binder-present, binder-driven surface. For authoring or validating a SINGLE bundle by hand with no binaries, use the tool-agnostic okf-author / okf-validate skills instead. Never fabricates trust: proposes trust and defers all stamping to binder; never invents verified/sources it cannot assert."
 license: Apache-2.0
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   sources:
-    - Open Knowledge Format (OKF) SPEC.md v0.2
+    - Open Knowledge Format (OKF) SPEC.md v0.3
     - binder --json envelope (schema binder.report/v1)
 ---
 
@@ -29,8 +29,9 @@ plugin marketplace**:
 > plugin at
 > [`ghchinoy/agent-skills` → `plugins/okf-authoring`](https://github.com/ghchinoy/agent-skills/tree/main/plugins/okf-authoring).
 
-The OKF v0.2 specification itself is
-[`GoogleCloudPlatform/open-knowledge-format` → `SPEC.md`](https://github.com/GoogleCloudPlatform/open-knowledge-format/blob/main/SPEC.md).
+The OKF v0.3 specification itself (along with upstream's `okf-generate` and
+`okf-consume` skills) lives at
+[`open-knowledge-format/open-knowledge-format` → `SPEC.md`](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md).
 
 ## The one guardrail that overrides everything: never fabricate trust
 
@@ -322,11 +323,11 @@ human-reviewed` to `binder review` (#243, #247); any concept below the floor is
 reported with why it fell short (`no verified entry` vs. `verified only by
 non-human actor(s): ...`).
 
-`binder validate` checks the OKF §11 hard rule that every non-reserved `.md` has
-parseable frontmatter with a **non-empty `type`** (§11.1 and §11.2 only).
-It reports `reserved_structure_checked: false`, meaning the §11.3 reserved-file
-structure rules are **not** verified. Read `findings: []` as *"no §11.1/§11.2
-violations"*, not *"fully §11-conformant"*; check that field rather than assuming:
+`binder validate` checks OKF §11.1 conformance across both concept frontmatter
+and reserved files (`index.md`, `log.md`, §8/§9), reporting
+`reserved_structure_checked: true`. In OKF v0.3 bundles, non-concept `.md` files
+without frontmatter or `type` (such as `README.md`) are skipped with an advisory
+warning rather than failing conformance; pass `--spec 0.2` for strict v0.2 rules:
 
 ```bash
 binder validate <bundle> --json | jq -c '.result | {findings, reserved_structure_checked}'

@@ -283,7 +283,7 @@ func TestVerifiedByInvalidFlagExit2(t *testing.T) {
 	t.Setenv("SOURCE_DATE_EPOCH", "1700000000")
 	isolateConfig(t)
 	src := mkCorpus(t)
-	err := runCLIErr(t, "convert", src, "--dry-run", "--verified-by", "agent:benchmarking-bot")
+	err := runCLIErr(t, "convert", src, "--dry-run", "--verified-by", "not-an-actor")
 	if code := clijson.ExitCode(err); code != clijson.ExitUsage {
 		t.Fatalf("exit = %d, want %d (usage)", code, clijson.ExitUsage)
 	}

@@ -41,9 +41,10 @@ test("the loader's derived trust rules are the ones binder computes", async () =
   // Spec 5.3, mirroring internal/okf/trust.go: a human: stamp promotes to
   // human-reviewed, a tool stamp only reaches machine-confirmed, and no stamps
   // at all is unverified.
+  const at = "2026-06-01T00:00:00Z";
   assert.equal(deriveTier(undefined), "unverified");
-  assert.equal(deriveTier([{ by: "binder/0.1.0" }]), "machine-confirmed");
-  assert.equal(deriveTier([{ by: "binder/0.1.0" }, { by: "human:bob" }]), "human-reviewed");
+  assert.equal(deriveTier([{ by: "binder/0.1.0", at }]), "machine-confirmed");
+  assert.equal(deriveTier([{ by: "binder/0.1.0", at }, { by: "human:bob", at }]), "human-reviewed");
 
   // Spec 5.5: today >= stale_after, and no stale_after is never stale.
   assert.equal(isStale(undefined, "2026-08-21"), false);

@@ -4,10 +4,13 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
+	"github.com/ghchinoy/binder/internal/okfrules"
 	"github.com/ghchinoy/binder/pkg/clijson"
 	"github.com/ghchinoy/binder/pkg/convert"
+	"github.com/ghchinoy/binder/pkg/okf"
 )
 
 // convertCommand is the envelope `command` token for the convert capability — the
@@ -54,6 +57,14 @@ type ConvertRequest struct {
 	GroupByType      bool
 	IncludeBacklinks bool
 	IncludeGraph     bool
+
+	// Spec selects the OKF spec version emitted in root index.md ("0.3" default,
+	// or "0.2" opt-out).
+	Spec okf.SpecVersion
+	// Optional OKF v0.3 §8.1 bundle metadata written into root index.md frontmatter.
+	BundleTitle       string
+	BundleDescription string
+	BundleLicense     string
 
 	// Version is stamped into generated.by and the JSON envelope. Now is the RESOLVED
 	// determinism instant (see ResolveNow), read from SOURCE_DATE_EPOCH at the edge.
@@ -110,6 +121,15 @@ func (s *Service) Convert(ctx context.Context, req ConvertRequest) (ConvertResul
 	// VerifiedByNote so convert.Analyze completes it — no adapter patch.
 	trust := ResolveTrust(req.VerifiedBy, req.TrustOrigin)
 
+	spec := okf.SpecVersion(strings.TrimSpace(string(req.Spec)))
+	switch spec {
+	case "":
+		spec = okf.DefaultSpecVersion
+	case okfrules.SpecV02, okfrules.SpecV03:
+	default:
+		return ConvertResult{}, clijson.Usage(fmt.Errorf("invalid --spec %q (want \"0.3\" or \"0.2\")", req.Spec))
+	}
+
 	opts := convert.Options{
 		Codec:              s.codec,
 		DefaultType:        req.DefaultType,
@@ -134,6 +154,10 @@ func (s *Service) Convert(ctx context.Context, req ConvertRequest) (ConvertResul
 		GroupByType:        req.GroupByType,
 		IncludeBacklinks:   req.IncludeBacklinks,
 		IncludeGraph:       req.IncludeGraph,
+		Spec:               spec,
+		BundleTitle:        req.BundleTitle,
+		BundleDescription:  req.BundleDescription,
+		BundleLicense:      req.BundleLicense,
 	}
 
 	report, err := convert.Convert(req.Src, req.Out, opts)

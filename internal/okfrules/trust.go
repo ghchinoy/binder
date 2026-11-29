@@ -33,7 +33,7 @@ const (
 type Severity string
 
 const (
-	// SeverityError marks a hard conformance violation (spec §11 items 1-2).
+	// SeverityError marks a hard conformance violation (spec §11.1).
 	SeverityError Severity = "error"
 	// SeverityAdvisory marks trust/lifecycle well-formedness guidance that MUST
 	// NOT reject a bundle (spec §11).
@@ -58,6 +58,46 @@ func (f Finding) String() string {
 // AttestedComputationType is the concept type carrying a sanctioned computation (spec §10).
 const AttestedComputationType = "Attested Computation"
 
+// Supported OKF spec revision tokens (kept in internal/okfrules so pkg/okf's
+// published MUST surface stays narrow).
+const (
+	SpecV02 okf.SpecVersion = "0.2"
+	SpecV03 okf.SpecVersion = "0.3"
+)
+
+// CompareSpecVersion compares two OKF "major.minor" spec versions, returning
+// -1 if a < b, 0 if a == b, or 1 if a > b.
+func CompareSpecVersion(a, b okf.SpecVersion) int {
+	pa := parseMajorMinor(string(a))
+	pb := parseMajorMinor(string(b))
+	if pa[0] != pb[0] {
+		if pa[0] < pb[0] {
+			return -1
+		}
+		return 1
+	}
+	if pa[1] < pb[1] {
+		return -1
+	}
+	if pa[1] > pb[1] {
+		return 1
+	}
+	return 0
+}
+
+func parseMajorMinor(v string) [2]int {
+	v = strings.TrimPrefix(strings.TrimSpace(v), "v")
+	parts := strings.SplitN(v, ".", 3)
+	var out [2]int
+	if len(parts) > 0 {
+		fmt.Sscanf(parts[0], "%d", &out[0])
+	}
+	if len(parts) > 1 {
+		fmt.Sscanf(parts[1], "%d", &out[1])
+	}
+	return out
+}
+
 // IsProtectedTrustKey reports whether key is a trust/attestation-carrying key
 // that --overwrite-keys must refuse (see okf.ProtectedTrustKeys).
 func IsProtectedTrustKey(key string) bool {
@@ -74,9 +114,10 @@ func IsProtectedTrustKey(key string) bool {
 // and are reported (advisory) by ValidateTrust, never rejected.
 func ProjectTrust(fm *okf.OrderedMap, conceptType string) okf.TrustSignals {
 	ts := okf.TrustSignals{
-		Status:     asString(mapGet(fm, "status")),
-		StaleAfter: asString(mapGet(fm, "stale_after")),
-		Attested:   conceptType == AttestedComputationType,
+		Status:       asString(mapGet(fm, "status")),
+		SupersededBy: asString(mapGet(fm, "superseded_by")),
+		StaleAfter:   asString(mapGet(fm, "stale_after")),
+		Attested:     conceptType == AttestedComputationType && hasAttestedContract(fm),
 	}
 	if g := asStringMap(mapGet(fm, "generated")); g != nil {
 		ts.Generated = &okf.Actorstamp{By: asString(g["by"]), At: asString(g["at"])}
@@ -89,12 +130,69 @@ func ProjectTrust(fm *okf.OrderedMap, conceptType string) okf.TrustSignals {
 	return ts
 }
 
-// TrustTier derives the trust tier from a concept's verified events (spec §5.3).
-func TrustTier(c *okf.Concept) Tier {
-	if len(c.Trust.Verified) == 0 {
-		return TierUnverified
+// hasAttestedContract reports whether fm satisfies OKF v0.3 §10.2's minimum
+// attestation requirement: non-empty runtime AND an attester mapping with a
+// non-empty resource. Consumers MUST NOT show a value as attested without both.
+func hasAttestedContract(fm *okf.OrderedMap) bool {
+	if fm == nil {
+		return false
+	}
+	if strings.TrimSpace(asString(mapGet(fm, "runtime"))) == "" {
+		return false
+	}
+	att := asStringMap(mapGet(fm, "attester"))
+	if att == nil {
+		return false
+	}
+	return strings.TrimSpace(asString(att["resource"])) != ""
+}
+
+// CurrentVerifications splits c.Trust.Verified into current events (eligible to
+// determine the active trust tier under OKF v0.3 §5.3) and historical events
+// (predating generated.at).
+//
+// Per OKF v0.3 §5.2 & §11.2, each verification event requires BOTH `by` and
+// `at` (a valid RFC 3339 timestamp); incomplete or unparseable events are
+// ignored for tier derivation. An event is current when its `at` is >=
+// `generated.at`, or whenever `generated` (or `generated.at`) is absent.
+func CurrentVerifications(c *okf.Concept) (current, historical []okf.Actorstamp) {
+	if c == nil || len(c.Trust.Verified) == 0 {
+		return nil, nil
+	}
+	var genTime time.Time
+	hasGenTime := false
+	if c.Trust.Generated != nil && strings.TrimSpace(c.Trust.Generated.At) != "" {
+		if t, ok := ParseOKFTimestamp(c.Trust.Generated.At); ok {
+			genTime = t
+			hasGenTime = true
+		}
 	}
 	for _, v := range c.Trust.Verified {
+		if strings.TrimSpace(v.By) == "" || strings.TrimSpace(v.At) == "" {
+			continue
+		}
+		verTime, ok := ParseOKFTimestamp(v.At)
+		if !ok {
+			continue
+		}
+		if hasGenTime && verTime.Before(genTime) {
+			historical = append(historical, v)
+			continue
+		}
+		current = append(current, v)
+	}
+	return current, historical
+}
+
+// TrustTier derives the trust tier from a concept's CURRENT verified events
+// (OKF v0.3 §5.3). Older verifications predating generated.at are preserved as
+// history and do not elevate the active tier.
+func TrustTier(c *okf.Concept) Tier {
+	current, _ := CurrentVerifications(c)
+	if len(current) == 0 {
+		return TierUnverified
+	}
+	for _, v := range current {
 		if hasHumanPrefix(v.By) {
 			return TierHumanReviewed
 		}
@@ -125,7 +223,8 @@ func BelowTier(got, req Tier) bool {
 }
 
 // TierShortfallReason returns a concise human-readable reason explaining why a
-// concept fell short of req (issue #247), or "" when c meets or exceeds req.
+// concept fell short of req (issue #247 / OKF v0.3 §5.3), or "" when c meets
+// or exceeds req.
 func TierShortfallReason(c *okf.Concept, req Tier) string {
 	got := TrustTier(c)
 	if !BelowTier(got, req) {
@@ -134,8 +233,15 @@ func TierShortfallReason(c *okf.Concept, req Tier) string {
 	if len(c.Trust.Verified) == 0 {
 		return "no verified entry"
 	}
+	current, historical := CurrentVerifications(c)
+	if len(current) == 0 {
+		if len(historical) > 0 {
+			return "no current verification (prior verification(s) predate generated.at)"
+		}
+		return "verified entry is missing 'by' or valid 'at'"
+	}
 	var actors []string
-	for _, v := range c.Trust.Verified {
+	for _, v := range current {
 		if strings.TrimSpace(v.By) != "" {
 			actors = append(actors, v.By)
 		}
@@ -157,21 +263,26 @@ func tierRank(t Tier) int {
 	}
 }
 
-// IsStale reports whether the concept is stale as of today (YYYY-MM-DD), i.e.
-// today >= stale_after (spec §5.5). Both bare YYYY-MM-DD dates and ISO 8601
-// datetimes (e.g. 2026-09-23T00:00:00Z, per upstream OKF PR #6) are compared by
-// their leading YYYY-MM-DD date prefix when today is a bare date, so a datetime
-// stamp on the target day evaluates as stale on that day rather than sorting
-// after it lexicographically. A concept without stale_after is never stale.
+// IsStale reports whether the concept is stale as of today (RFC 3339 full-date
+// YYYY-MM-DD or date-time), i.e. today >= stale_after (OKF v0.3 §5.5).
+//
+// Per §5, a bare full-date means UTC midnight (00:00:00Z). Per §5.5 / §11.2,
+// a concept without stale_after is never stale, and an UNPARSEABLE stale_after
+// MUST NOT be treated as fresh (fails closed by returning true).
 func IsStale(c *okf.Concept, today string) bool {
 	sa := strings.TrimSpace(c.Trust.StaleAfter)
 	if sa == "" {
 		return false
 	}
-	if len(today) == 10 && len(sa) > 10 && sa[10] == 'T' {
-		sa = sa[:10]
+	saTime, ok := ParseOKFTimestamp(sa)
+	if !ok {
+		return true // fail closed per OKF v0.3 §5.5
 	}
-	return today >= sa
+	todayTime, ok := ParseOKFTimestamp(today)
+	if !ok {
+		return true
+	}
+	return !todayTime.Before(saTime)
 }
 
 // ValidateTrust returns advisory findings about trust-signal well-formedness. It
@@ -184,7 +295,7 @@ func ValidateTrust(c *okf.Concept, v okf.SpecVersion) []Finding {
 		out = append(out, Finding{ConceptID: c.ID, Severity: SeverityAdvisory, Message: msg})
 	}
 
-	// generated: by REQUIRED (§5.2); by is an actor (§7); at is an ISO datetime.
+	// generated: by REQUIRED (§5.2); by is an actor (§7); at is an RFC 3339 timestamp (§5).
 	if c.Trust.Generated != nil {
 		if c.Trust.Generated.By == "" {
 			add("generated is present but generated.by is empty (spec §5.2 requires by)")
@@ -192,11 +303,11 @@ func ValidateTrust(c *okf.Concept, v okf.SpecVersion) []Finding {
 			add(fmt.Sprintf("generated.by %q does not follow the actor convention (spec §7)", c.Trust.Generated.By))
 		}
 		if c.Trust.Generated.At != "" && !isValidISODateTime(c.Trust.Generated.At) {
-			add(fmt.Sprintf("generated.at %q is not an ISO 8601 datetime (spec §5.2)", c.Trust.Generated.At))
+			add(fmt.Sprintf("generated.at %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5)", c.Trust.Generated.At))
 		}
 	}
 
-	// verified[]: by REQUIRED and an actor; at REQUIRED and an ISO datetime (§5.2/§5.3/§7).
+	// verified[]: by REQUIRED and an actor; at REQUIRED and an RFC 3339 timestamp (§5.2/§5.3/§7).
 	for i, ver := range c.Trust.Verified {
 		switch {
 		case ver.By == "":
@@ -208,7 +319,7 @@ func ValidateTrust(c *okf.Concept, v okf.SpecVersion) []Finding {
 		case ver.At == "":
 			add(fmt.Sprintf("verified[%d] is missing 'at' (spec §5.2)", i))
 		case !isValidISODateTime(ver.At):
-			add(fmt.Sprintf("verified[%d].at %q is not an ISO 8601 datetime (spec §5.2)", i, ver.At))
+			add(fmt.Sprintf("verified[%d].at %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5)", i, ver.At))
 		}
 	}
 
@@ -217,13 +328,18 @@ func ValidateTrust(c *okf.Concept, v okf.SpecVersion) []Finding {
 		add(fmt.Sprintf("status %q is not one of draft|stable|deprecated (spec §5.4)", s))
 	}
 
-	// stale_after: ISO 8601 datetime or absolute date YYYY-MM-DD (§5.5).
+	// superseded_by: meaningful only with status: deprecated (§5.4).
+	if c.Trust.SupersededBy != "" && c.Trust.Status != "deprecated" {
+		add("superseded_by is set on a concept whose status is not 'deprecated' (spec §5.4)")
+	}
+
+	// stale_after: RFC 3339 date-time or full-date YYYY-MM-DD (§5/§5.5).
 	if sa := c.Trust.StaleAfter; sa != "" && !isValidISODateTime(sa) {
-		add(fmt.Sprintf("stale_after %q is not an ISO 8601 datetime or YYYY-MM-DD date (spec §5.5)", sa))
+		add(fmt.Sprintf("stale_after %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5.5)", sa))
 	}
 
 	// sources[]: resource REQUIRED within an entry (§5.1); author is an actor;
-	// last_modified is an ISO 8601 datetime or YYYY-MM-DD date.
+	// last_modified is an RFC 3339 date-time or YYYY-MM-DD date.
 	for i, s := range c.Trust.Sources {
 		if s.Resource == "" {
 			add(fmt.Sprintf("sources[%d] is missing required 'resource' (spec §5.1)", i))
@@ -232,52 +348,175 @@ func ValidateTrust(c *okf.Concept, v okf.SpecVersion) []Finding {
 			add(fmt.Sprintf("sources[%d].author %q does not follow the actor convention (spec §7)", i, s.Author))
 		}
 		if s.LastModified != "" && !isValidISODateTime(s.LastModified) {
-			add(fmt.Sprintf("sources[%d].last_modified %q is not an ISO 8601 datetime or YYYY-MM-DD date (spec §5.1)", i, s.LastModified))
+			add(fmt.Sprintf("sources[%d].last_modified %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5.1)", i, s.LastModified))
 		}
 	}
 
-	// usage_window: a { from, to } datetime or date range (§5.1).
+	// usage_window: a { from, to } RFC 3339 datetime or date range (§5.1).
 	if w := c.Trust.UsageWindow; w != nil {
 		if w.From != "" && !isValidISODateTime(w.From) {
-			add(fmt.Sprintf("usage_window.from %q is not an ISO 8601 datetime or YYYY-MM-DD date (spec §5.1)", w.From))
+			add(fmt.Sprintf("usage_window.from %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5.1)", w.From))
 		}
 		if w.To != "" && !isValidISODateTime(w.To) {
-			add(fmt.Sprintf("usage_window.to %q is not an ISO 8601 datetime or YYYY-MM-DD date (spec §5.1)", w.To))
+			add(fmt.Sprintf("usage_window.to %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5.1)", w.To))
 		}
 	}
 
-	// Attested Computation: runtime REQUIRED for this type (§10.2).
-	if c.Trust.Attested && !c.Frontmatter.Has("runtime") {
-		add("Attested Computation is missing required 'runtime' (spec §10.2)")
+	// Attested Computation contract checks (§10.2, §10.3).
+	if c.Type == AttestedComputationType {
+		validateAttestedComputation(c, add)
 	}
 
 	return out
 }
 
-// isoDateTimeLayouts accept the ISO 8601 datetime shapes the spec uses.
-// Validation is a shape check only; it never rejects a bundle. (The date-only
-// counterpart okf.IsValidISODate stays on the public okf surface.)
-var isoDateTimeLayouts = []string{
-	time.RFC3339, time.RFC3339Nano,
-	"2006-01-02T15:04:05", "2006-01-02T15:04",
-	"2006-01-02", // a date-only content stamp is tolerated
-}
-
-// isValidISODateTime reports whether s is an ISO 8601 datetime (spec §5.2).
-func isValidISODateTime(s string) bool {
-	return parsesAny(strings.TrimSpace(s), isoDateTimeLayouts)
-}
-
-func parsesAny(s string, layouts []string) bool {
-	if s == "" {
-		return false
+func validateAttestedComputation(c *okf.Concept, add func(string)) {
+	fm := c.Frontmatter
+	if strings.TrimSpace(asString(mapGet(fm, "runtime"))) == "" {
+		add("Attested Computation is missing required 'runtime' (spec §10.2)")
 	}
-	for _, l := range layouts {
-		if _, err := time.Parse(l, s); err == nil {
-			return true
+	if rawAtt, ok := fmGet(fm, "attester"); ok && rawAtt != nil {
+		att := asStringMap(rawAtt)
+		if att == nil {
+			add("Attested Computation 'attester' must be a mapping with 'resource' (spec §10.2)")
+		} else if strings.TrimSpace(asString(att["resource"])) == "" {
+			add("Attested Computation 'attester' is missing 'resource' (spec §10.2)")
+		}
+	} else {
+		add("Attested Computation is missing 'attester' and cannot be shown as attested (spec §10.2)")
+	}
+	if rawExec, ok := fmGet(fm, "executor"); ok && rawExec != nil {
+		exec := asStringMap(rawExec)
+		if exec == nil {
+			add("Attested Computation 'executor' must be a mapping with 'resource' (spec §10.2)")
+		} else if strings.TrimSpace(asString(exec["resource"])) == "" {
+			add("Attested Computation 'executor' is missing 'resource' (spec §10.2)")
+		}
+	}
+	if rawParams, ok := fmGet(fm, "parameters"); ok && rawParams != nil {
+		switch pt := rawParams.(type) {
+		case []any:
+			for i, item := range pt {
+				m := asStringMap(item)
+				if m == nil {
+					add(fmt.Sprintf("parameters[%d] must be a { name, type } mapping (spec §10.2)", i))
+					continue
+				}
+				if strings.TrimSpace(asString(m["name"])) == "" {
+					add(fmt.Sprintf("parameters[%d] is missing required 'name' (spec §10.2)", i))
+				}
+				if strings.TrimSpace(asString(m["type"])) == "" {
+					add(fmt.Sprintf("parameters[%d] is missing required 'type' (spec §10.2)", i))
+				}
+			}
+		case map[string]any:
+			// Single-item coercion (§11.2) only applies if the mapping looks like a
+			// { name, type } parameter definition; a map of paramName -> defaultValue
+			// is the malformed shape caught in okf-bundles.
+			if strings.TrimSpace(asString(pt["name"])) == "" || strings.TrimSpace(asString(pt["type"])) == "" {
+				add("parameters must be a list of { name, type, required? } mappings, not a key-value map (spec §10.2)")
+			}
+		default:
+			add("parameters must be a list of { name, type, required? } mappings (spec §10.2)")
+		}
+	}
+	// Spec §10.3: if computation path is absent, body must contain a fenced code
+	// block under a heading named "Computation".
+	if strings.TrimSpace(asString(mapGet(fm, "computation"))) == "" && !HasFencedComputationBlock(c.Body) {
+		add("Attested Computation has no 'computation' path and no fenced code block under a '# Computation' heading (spec §10.3)")
+	}
+}
+
+// HasFencedComputationBlock reports whether body contains an ATX heading titled
+// "Computation" (at any level 1-6) followed by at least one fenced code block
+// before the next heading of the same or higher level (OKF v0.3 §10.3).
+func HasFencedComputationBlock(body string) bool {
+	inComp := false
+	compLevel := 0
+	inFence := false
+	fenceChar := byte(0)
+	fenceLen := 0
+
+	for _, rawLine := range strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n") {
+		trimmed := strings.TrimSpace(rawLine)
+		if inFence {
+			if run := fenceRun(trimmed); run >= fenceLen && trimmed[0] == fenceChar && strings.TrimSpace(trimmed[run:]) == "" {
+				inFence = false
+				fenceChar, fenceLen = 0, 0
+			}
+			continue
+		}
+		if run := fenceRun(trimmed); run >= 3 {
+			if inComp {
+				return true
+			}
+			inFence = true
+			fenceChar, fenceLen = trimmed[0], run
+			continue
+		}
+		if lvl, title, ok := parseATXHeading(trimmed); ok {
+			if inComp && lvl <= compLevel {
+				inComp = false
+			}
+			if strings.EqualFold(strings.TrimSpace(title), "Computation") {
+				inComp = true
+				compLevel = lvl
+			}
 		}
 	}
 	return false
+}
+
+func fenceRun(s string) int {
+	if s == "" || (s[0] != '`' && s[0] != '~') {
+		return 0
+	}
+	n := 0
+	for n < len(s) && s[n] == s[0] {
+		n++
+	}
+	return n
+}
+
+func parseATXHeading(trimmed string) (int, string, bool) {
+	hashes := 0
+	for hashes < len(trimmed) && trimmed[hashes] == '#' {
+		hashes++
+	}
+	if hashes == 0 || hashes > 6 || hashes >= len(trimmed) || (trimmed[hashes] != ' ' && trimmed[hashes] != '\t') {
+		return 0, "", false
+	}
+	title := strings.TrimSpace(trimmed[hashes+1:])
+	title = strings.TrimRight(title, "# \t")
+	return hashes, strings.TrimSpace(title), true
+}
+
+// ParseOKFTimestamp parses an OKF v0.3 §5 timestamp: either an RFC 3339
+// date-time (with explicit UTC offset) or an RFC 3339 full-date (YYYY-MM-DD,
+// interpreted as UTC midnight 00:00:00Z). Offset-less datetimes are rejected.
+func ParseOKFTimestamp(s string) (time.Time, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return time.Time{}, false
+	}
+	for _, layout := range []string{time.RFC3339Nano, time.RFC3339} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.UTC(), true
+		}
+	}
+	if len(s) == 10 {
+		if t, err := time.Parse("2006-01-02", s); err == nil {
+			return t.UTC(), true
+		}
+	}
+	return time.Time{}, false
+}
+
+// isValidISODateTime reports whether s is a valid RFC 3339 date-time or
+// full-date timestamp per OKF v0.3 §5.
+func isValidISODateTime(s string) bool {
+	_, ok := ParseOKFTimestamp(s)
+	return ok
 }
 
 // IsHumanActor reports whether actor carries the "human:" prefix that promotes a
@@ -292,6 +531,13 @@ func IsHumanActor(actor string) bool {
 
 func hasHumanPrefix(actor string) bool {
 	return IsHumanActor(actor)
+}
+
+func fmGet(fm *okf.OrderedMap, key string) (any, bool) {
+	if fm == nil {
+		return nil, false
+	}
+	return fm.Get(key)
 }
 
 func mapGet(fm *okf.OrderedMap, key string) any {
@@ -313,6 +559,8 @@ func asString(v any) string {
 		return ""
 	case string:
 		return t
+	case time.Time:
+		return t.UTC().Format(time.RFC3339)
 	default:
 		return fmt.Sprint(t)
 	}
@@ -345,25 +593,31 @@ func projectActorstamps(v any) []okf.Actorstamp {
 	}
 }
 
+// projectSources handles both a list of source mappings and a bare single
+// mapping as a 1-element list (OKF v0.3 §11.2 rule 2).
 func projectSources(v any) []okf.Source {
-	list, ok := v.([]any)
-	if !ok {
-		return nil
-	}
-	out := make([]okf.Source, 0, len(list))
-	for _, item := range list {
-		m := asStringMap(item)
-		if m == nil {
-			continue
-		}
-		out = append(out, okf.Source{
+	toSource := func(m map[string]any) okf.Source {
+		return okf.Source{
 			ID:           asString(m["id"]),
 			Resource:     asString(m["resource"]),
 			Title:        asString(m["title"]),
 			Author:       asString(m["author"]),
 			UsageCount:   asString(m["usage_count"]),
 			LastModified: asString(m["last_modified"]),
-		})
+		}
 	}
-	return out
+	switch t := v.(type) {
+	case map[string]any:
+		return []okf.Source{toSource(t)}
+	case []any:
+		out := make([]okf.Source, 0, len(t))
+		for _, item := range t {
+			if m := asStringMap(item); m != nil {
+				out = append(out, toSource(m))
+			}
+		}
+		return out
+	default:
+		return nil
+	}
 }

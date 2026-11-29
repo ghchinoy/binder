@@ -94,16 +94,16 @@ binder convert <corpus> --dry-run --json | jq '.result.unresolved'
   "root": "bundle", "num_concepts": 3, "num_reserved": 2,
   "findings": [ { "concept_id": "x", "severity": "error",
                   "message": "missing non-empty 'type' (spec §11.2)" } ],
-  "reserved_structure_checked": false          // §11.3 NOT verified — see below
+  "reserved_structure_checked": true           // §8/§9 reserved-file structure verified (#94)
 }
 ```
 
 `findings: []` ⇒ exit `0`. Any error finding ⇒ exit `1`.
 
-**`reserved_structure_checked` is currently `false`.** validate enforces §11.1
-(parseable frontmatter) and §11.2 (non-empty `type`) only; the §11.3 reserved-file
-structure rules are not checked. Read `findings: []` as *"no §11.1/§11.2
-violations"*, not *"fully §11-conformant"*.
+**`reserved_structure_checked` is `true` (OKF v0.3 / #94).** `validate` checks
+concept frontmatter (§11.1) and reserved files (`index.md` / `log.md`, §8/§9).
+In OKF v0.3 bundles, non-concept `.md` files without frontmatter or `type` are
+skipped with an advisory warning; pass `--spec 0.2` for v0.2 strictness.
 
 ```bash
 binder validate <bundle> --json | jq -c '.result | {findings, reserved_structure_checked}'

@@ -114,10 +114,10 @@ for (const actor of corpus.actors) {
   }
 }
 
-// TrustTier derivations (#175): deriveTier vs okf.TrustTier.
+// TrustTier derivations (#175 / OKF v0.3 §5.3): deriveTier vs okfrules.TrustTier.
 for (const tc of corpus.tiers ?? []) {
   const want = goTier.get(tc.name);
-  const got = deriveTier(tc.verified);
+  const got = deriveTier(tc.verified, tc.generatedAt);
   if (got === want) {
     console.log(`  ok   trust.ts deriveTier[${tc.name}] (${got}) matches Go`);
   } else {

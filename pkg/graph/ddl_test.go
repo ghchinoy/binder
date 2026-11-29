@@ -30,11 +30,11 @@ func projConcept(id, typ, title string, links []okf.Link, trust okf.TrustSignals
 func projBundle() *okf.Bundle {
 	a := projConcept("a", "Guide", "Alpha",
 		[]okf.Link{{TargetID: "b", RawTarget: "./b.md", Text: "Beta", Resolved: true}},
-		okf.TrustSignals{Verified: []okf.Actorstamp{{By: "human:reviewer@acme"}}, StaleAfter: "2020-01-01"},
+		okf.TrustSignals{Verified: []okf.Actorstamp{{By: "human:reviewer@acme", At: "2026-01-01T00:00:00Z"}}, StaleAfter: "2020-01-01"},
 		map[string]string{"graph_id": "node-alpha", "partial_id": "alpha-only"})
 	b := projConcept("b", "Note", "Beta",
 		[]okf.Link{{TargetID: "c", RawTarget: "./c.md", Text: "Gamma", Resolved: true}},
-		okf.TrustSignals{Verified: []okf.Actorstamp{{By: "agent:bot"}}},
+		okf.TrustSignals{Verified: []okf.Actorstamp{{By: "agent:bot", At: "2026-01-01T00:00:00Z"}}},
 		map[string]string{"graph_id": "node-beta"})
 	c := projConcept("c", "Guide", "Gamma", nil,
 		okf.TrustSignals{StaleAfter: "2099-01-01"},
@@ -203,8 +203,9 @@ func TestDDLShape(t *testing.T) {
 	ddl := string(Project(projBundle(), ProjectOptions{Today: projToday}).DDL())
 	for _, want := range []string{
 		"CREATE TABLE Nodes (",
-		"node_key    STRING(MAX) NOT NULL,",
-		"stale_after DATE,",
+		"node_key     STRING(MAX) NOT NULL,",
+		"stale_after  DATE,",
+		"generated_at STRING(MAX),",
 		"CREATE TABLE Edges (",
 		"rel      STRING(MAX),",
 		") PRIMARY KEY (from_key, to_key, rel);",
@@ -325,10 +326,10 @@ func TestRowsRoundTripWithSchema(t *testing.T) {
 	if got := insertCols(t, string(p.LoadSQL()), "Nodes"); !sameCols(got, nodeNames) {
 		t.Errorf("load.sql Nodes columns %v != schema.ddl Nodes columns %v", got, nodeNames)
 	}
-	if want := []string{"node_key", "title", "type", "tier", "stale", "stale_after"}; !sameCols(nodeNames, want) {
+	if want := []string{"node_key", "title", "type", "tier", "stale", "stale_after", "generated_at"}; !sameCols(nodeNames, want) {
 		t.Errorf("Nodes column names = %v, want %v", nodeNames, want)
 	}
-	if want := []string{"STRING(MAX)", "STRING(MAX)", "STRING(MAX)", "STRING(MAX)", "BOOL", "DATE"}; !sameCols(nodeTypes, want) {
+	if want := []string{"STRING(MAX)", "STRING(MAX)", "STRING(MAX)", "STRING(MAX)", "BOOL", "DATE", "STRING(MAX)"}; !sameCols(nodeTypes, want) {
 		t.Errorf("Nodes column types = %v, want %v", nodeTypes, want)
 	}
 

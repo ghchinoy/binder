@@ -219,11 +219,22 @@ func humanize(name string) string {
 }
 
 // stampGenerated records the provenance of THIS conversion as
-// generated: { by: "binder/<ver>", at: <ISO8601> } — but only if the concept
+// generated: { by: "binder/<ver>", at: <RFC3339> } — but only if the concept
 // does not already carry a generated stamp. Existing trust frontmatter is
 // preserved losslessly (design-v2 §3.2); binder never clobbers it.
+//
+// Per OKF v0.3 §5.2/§5.3, when a document ALREADY carries a `verified` block
+// (meaning a human or process attested the pre-existing content before binder
+// touched it), binder stamps `generated.by` without fabricating a newer
+// `generated.at` that would retroactively downgrade the existing verification.
 func stampGenerated(fm *okf.OrderedMap, version string, now time.Time) {
 	if fm.Has("generated") {
+		return
+	}
+	if fm.Has("verified") {
+		fm.Set("generated", map[string]any{
+			"by": "binder/" + version,
+		})
 		return
 	}
 	fm.Set("generated", map[string]any{

@@ -24,10 +24,12 @@ import { z } from "astro/zod";
  */
 const Actor = z.string();
 
-const Actorstamp = z.object({
-  by: Actor,
-  at: z.string().optional(),
-});
+const Actorstamp = z
+  .object({
+    by: Actor,
+    at: z.string().optional(),
+  })
+  .passthrough();
 
 /**
  * A `sources[]` entry (spec §5.1). `resource` is required by the spec *within*
@@ -108,6 +110,7 @@ export const okfSchema = () =>
       // Not an enum: spec §5.4 fixes the vocabulary but §11 forbids rejecting a
       // document over it. Phase 2 turns an off-vocabulary value into an advisory.
       status: z.string().optional(),
+      superseded_by: z.string().optional(),
       stale_after: z.string().optional(),
       _okf: Derived,
     })

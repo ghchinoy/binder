@@ -38,7 +38,7 @@ func goldenCases() []qgCase {
 		{"pattern_to_label", map[string]any{"op": "pattern", "label": "Policy", "to_label": "Metric", "today": fixedToday}},
 		{"pattern_where", map[string]any{"op": "pattern", "label": "Policy", "where": map[string]any{"prop": "type", "eq": "BigQuery Table"}, "today": fixedToday}},
 		{"path_shortest", map[string]any{"op": "path", "from": "metrics/gross-margin", "to": "computations/revenue-ytd", "max_depth": 3, "today": fixedToday}},
-		{"path_unreachable", map[string]any{"op": "path", "from": "tables/orders", "to": "metrics/gross-margin", "max_depth": 5, "today": fixedToday}},
+		{"path_unreachable", map[string]any{"op": "path", "from": "skills/run-on-bq", "to": "metrics/gross-margin", "max_depth": 5, "today": fixedToday}},
 		{"lookup_id_key", map[string]any{"op": "lookup", "id": "tables/orders", "id_key": "concept-id", "today": fixedToday}},
 	}
 }
@@ -204,7 +204,7 @@ func TestQueryGraphNeverReject(t *testing.T) {
 		{"neighbors absent", map[string]any{"op": "neighbors", "id": "no/such", "today": fixedToday}, `"not_found": true`},
 		{"neighborhood absent", map[string]any{"op": "neighborhood", "id": "no/such", "depth": 2, "today": fixedToday}, `"not_found": true`},
 		{"pattern no match", map[string]any{"op": "pattern", "label": "Policy", "where": map[string]any{"prop": "stale", "eq": "true"}, "today": fixedToday}, `"nodes": []`},
-		{"path unreachable", map[string]any{"op": "path", "from": "tables/orders", "to": "metrics/revenue", "max_depth": 5, "today": fixedToday}, `"exists": false`},
+		{"path unreachable", map[string]any{"op": "path", "from": "skills/run-on-bq", "to": "metrics/revenue", "max_depth": 5, "today": fixedToday}, `"exists": false`},
 		{"path absent endpoint", map[string]any{"op": "path", "from": "no/such", "to": "metrics/revenue", "max_depth": 5, "today": fixedToday}, `"not_found": true`},
 	}
 	for _, c := range cases {

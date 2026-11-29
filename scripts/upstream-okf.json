@@ -1,0 +1,10 @@
+{
+  "upstream_repo": "open-knowledge-format/open-knowledge-format",
+  "spec_version": "0.3",
+  "spec_path": "SPEC.md",
+  "commit_sha": "527e81aff55992be21507e97004286789126f88c",
+  "spec_sha256": "a1fcc51be23fce5c1e4e198f0a71af6046a5286503959caa4009311f74fac3f1",
+  "okfcli_repo": "okfcli/okf",
+  "okfcli_version": "v0.5.2",
+  "verified_at": "2026-11-29"
+}

@@ -72,8 +72,13 @@ type Report struct {
 	// (okfrules.RecoveryMarkerKey) that `binder convert` stamped, so a bundle converted
 	// earlier still discloses its recoveries. The two are deduplicated, so a
 	// load-time recovery (which is both recorded AND marker-stamped) is counted once.
-	UnparsedFrontmatter []string      `json:"unparsed_frontmatter"`
-	Concepts            []ConceptView `json:"concepts"`
+	UnparsedFrontmatter []string `json:"unparsed_frontmatter"`
+	// HistoricalVerified lists concept IDs that carry one or more verified[]
+	// events predating generated.at (OKF v0.3 §5.3). Those older events stay in
+	// frontmatter as history but do not elevate the active trust tier. Omitted
+	// when empty so clean bundles serialize identically.
+	HistoricalVerified []string      `json:"historical_verified,omitempty"`
+	Concepts           []ConceptView `json:"concepts"`
 	// RequiredTier is the minimum trust tier floor requested via --require-tier
 	// ("unverified", "machine-confirmed", or "human-reviewed"; issues #243, #247).
 	// Omitted when --require-tier is unset so default review output is unchanged.
@@ -164,6 +169,9 @@ func Review(b *okf.Bundle, today string, entrypoints []string) *Report {
 
 		tier := okfrules.TrustTier(c)
 		r.Tiers[tier]++
+		if _, hist := okfrules.CurrentVerifications(c); len(hist) > 0 {
+			r.HistoricalVerified = append(r.HistoricalVerified, c.ID)
+		}
 
 		stale := okfrules.IsStale(c, today)
 		// Node role (issue #24): only a concept with no inbound edge is ever an

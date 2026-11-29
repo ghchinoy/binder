@@ -865,17 +865,17 @@ flags exist on `convert` as well. See
 [Status vocabulary](user_guide.md#status-vocabulary-and---canonicalize-status).
 
 Attest with a real actor. `--verified-by` requires the actor convention:
-`human:<id>`, `process:<id>`, `team:<id>`, or `<producer>/<version>` such as
-`binder/0.9.1`. There is no `agent:` form. An invalid actor is a usage error and
-exits `2`:
+`human:<id>`, `process:<id>`, `team:<id>`, another `<scheme>:<id>`, or
+`<producer>/<version>` such as `binder/0.9.1`. A bare name with no scheme or
+version is a usage error and exits `2`:
 
 ```bash
-binder enrich . --verified-by "agent:bot"
+binder enrich . --verified-by "not-an-actor"
 echo "exit=$?"
 ```
 
 ```text
-binder: invalid actor "agent:bot"; valid forms: human:<id>, process:<id>, team:<id>, or <producer>/<version> (e.g. binder/0.9.1)
+binder: invalid actor "not-an-actor"; valid forms: human:<id>, process:<id>, team:<id>, or <producer>/<version> (e.g. binder/0.9.1)
 exit=2
 ```
 

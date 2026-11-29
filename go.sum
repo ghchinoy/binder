@@ -15,8 +15,8 @@ github.com/frankban/quicktest v1.14.6 h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHk
 github.com/frankban/quicktest v1.14.6/go.mod h1:4ptaffx2x8+WTWXmUCuVU6aPUX1/Mz7zb5vbUoiM6w0=
 github.com/fsnotify/fsnotify v1.10.1 h1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx59Ho=
 github.com/fsnotify/fsnotify v1.10.1/go.mod h1:TLheqan6HD6GBK6PrDWyDPBaEV8LspOxvPSjC+bVfgo=
-github.com/ghchinoy/okf-proto v0.1.0 h1:a6Pv6Rm9kQRBUGwq/4B0lCtgB+ZaDEOnYEo0sZot4X0=
-github.com/ghchinoy/okf-proto v0.1.0/go.mod h1:5TBRwukjfk1Tl8ZOZRnFMjcx/u9pSMfybIaP6PkfNpo=
+github.com/ghchinoy/okf-proto v0.2.0 h1:AzezyZQWcQTMkj0WnwQwvGpXAJ1lFlGlmUufzgf3XEM=
+github.com/ghchinoy/okf-proto v0.2.0/go.mod h1:5TBRwukjfk1Tl8ZOZRnFMjcx/u9pSMfybIaP6PkfNpo=
 github.com/go-logr/logr v1.2.2/go.mod h1:jdQByPbusPIv2/zmleS9BjJVeZ6kBagPoEUsqbVz/1A=
 github.com/go-logr/logr v1.4.4 h1:tG4xh9yMsRCAiodLVTxyrkzSZ9+o0L1Kg/+cPVcbP/8=
 github.com/go-logr/logr v1.4.4/go.mod h1:9T104GzyrTigFIr8wt5mBrctHMim0Nb2HLGrmQ40KvY=

@@ -7,7 +7,7 @@ Generated from binder's Cobra command tree by `make docs` (`cmd/gendocs`). Do no
 - [binder config set](binder_config_set.md) — Set a persistent configuration value in .binder.yaml or user config
 - [binder config unset](binder_config_unset.md) — Remove a persistent configuration value
 - [binder config](binder_config.md) — Manage configuration (show, get, set, unset)
-- [binder convert](binder_convert.md) — Convert a markdown corpus into an OKF v0.2 bundle
+- [binder convert](binder_convert.md) — Convert a markdown corpus into an OKF v0.3 bundle
 - [binder enrich](binder_enrich.md) — Inject missing OKF frontmatter into a source markdown tree, in place
 - [binder graph query](binder_graph_query.md) — Query the bundle's concept graph (lookup|neighbors|neighborhood|pattern|path)
 - [binder graph schema-describe](binder_graph_schema-describe.md) — Introspect the property graph(s) binder can project from a bundle
@@ -18,5 +18,5 @@ Generated from binder's Cobra command tree by `make docs` (`cmd/gendocs`). Do no
 - [binder mcp](binder_mcp.md) — Run binder as a stdio MCP server (additive verbs as MCP tools)
 - [binder project](binder_project.md) — Project a bundle into offline property-graph DDL (Spanner SQL/PGQ)
 - [binder review](binder_review.md) — Summarize a bundle: concepts, unresolved links, orphans, trust tiers, stale
-- [binder validate](binder_validate.md) — Check a bundle for OKF v0.2 conformance (spec §11)
+- [binder validate](binder_validate.md) — Check a bundle for OKF v0.3 / v0.2 conformance (spec §11)
 - [binder](binder.md) — Convert a plain-markdown corpus into a conformant OKF v0.2 bundle

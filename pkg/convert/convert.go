@@ -98,6 +98,14 @@ type Options struct {
 	GroupByType      bool // append the additive "# Catalog" to the root index.md
 	IncludeBacklinks bool // annotate catalog entries with inbound resolved edges
 	IncludeGraph     bool // annotate catalog entries with outbound resolved edges
+
+	// Spec selects the OKF spec version emitted in root index.md (defaults to
+	// okf.DefaultSpecVersion = "0.3"; pass okf.SpecV02 for legacy v0.2 output).
+	Spec okf.SpecVersion
+	// Optional OKF v0.3 §8.1 bundle metadata written to root index.md frontmatter.
+	BundleTitle       string
+	BundleDescription string
+	BundleLicense     string
 }
 
 // Convert runs the corpus→bundle conversion. With DryRun set it writes nothing.
@@ -123,10 +131,17 @@ func Convert(src, out string, opts Options) (*Report, error) {
 		return report, nil
 	}
 
-	if err := writeBundle(out, concepts, opts.Codec, IndexOptions{
+	spec := opts.Spec
+	if spec == "" {
+		spec = okf.DefaultSpecVersion
+	}
+	if err := writeBundle(out, concepts, opts.Codec, spec, IndexOptions{
 		GroupByType:      opts.GroupByType,
 		IncludeBacklinks: opts.IncludeBacklinks,
 		IncludeGraph:     opts.IncludeGraph,
+		Title:            opts.BundleTitle,
+		Description:      opts.BundleDescription,
+		License:          opts.BundleLicense,
 	}); err != nil {
 		return nil, err
 	}
@@ -490,7 +505,7 @@ func joinRel(dir, name string) string {
 	return dir + "/" + name
 }
 
-func writeBundle(out string, concepts []*okf.Concept, codec okf.Codec, idxOpts IndexOptions) error {
+func writeBundle(out string, concepts []*okf.Concept, codec okf.Codec, spec okf.SpecVersion, idxOpts IndexOptions) error {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return fmt.Errorf("convert: creating output %q: %w", out, err)
 	}
@@ -507,7 +522,7 @@ func writeBundle(out string, concepts []*okf.Concept, codec okf.Codec, idxOpts I
 			return fmt.Errorf("convert: writing %q: %w", c.RelPath, err)
 		}
 	}
-	for rel, data := range GenerateIndexes(concepts, okf.DefaultSpecVersion, idxOpts) {
+	for rel, data := range GenerateIndexes(concepts, spec, idxOpts) {
 		dst := filepath.Join(out, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			return fmt.Errorf("convert: creating dir for %q: %w", rel, err)

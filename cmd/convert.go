@@ -36,9 +36,13 @@ func newConvertCmd(codec okf.Codec, cfg *config.Config) *cobra.Command {
 		workspaceRoot    string
 		externalRoots    []string
 
-		groupByType      bool
-		includeBacklinks bool
-		includeGraph     bool
+		groupByType       bool
+		includeBacklinks  bool
+		includeGraph      bool
+		specVersion       string
+		bundleTitle       string
+		bundleDescription string
+		bundleLicense     string
 	)
 	// Construct the shared service ONCE with the composition root's codec (stateless,
 	// safe for concurrent use); the RunE closure reuses it.
@@ -46,10 +50,11 @@ func newConvertCmd(codec okf.Codec, cfg *config.Config) *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "convert <src>",
-		Short: "Convert a markdown corpus into an OKF v0.2 bundle",
-		Long: "Convert walks a plain-markdown corpus and writes a conformant OKF v0.2\n" +
-			"bundle: one concept per non-reserved .md, standard markdown links rewritten\n" +
-			"to bundle-relative form, a root index.md declaring okf_version, and a\n" +
+		Short: "Convert a markdown corpus into an OKF v0.3 bundle",
+		Long: "Convert walks a plain-markdown corpus and writes a conformant OKF v0.3\n" +
+			"bundle (or v0.2 with --spec 0.2): one concept per non-reserved .md,\n" +
+			"standard markdown links rewritten to bundle-relative form, a root index.md\n" +
+			"declaring okf_version (and optional title/description/license), and a\n" +
 			"generated provenance stamp. Output is\n" +
 			"deterministic for identical inputs, with a single time-varying field: the\n" +
 			"generated provenance timestamp (generated.at), which records when the run\n" +
@@ -120,6 +125,10 @@ func newConvertCmd(codec okf.Codec, cfg *config.Config) *cobra.Command {
 				GroupByType:        groupByType,
 				IncludeBacklinks:   includeBacklinks,
 				IncludeGraph:       includeGraph,
+				Spec:               okf.SpecVersion(specVersion),
+				BundleTitle:        bundleTitle,
+				BundleDescription:  bundleDescription,
+				BundleLicense:      bundleLicense,
 				Version:            binder.Version,
 				Now:                now,
 				Strict:             strict,
@@ -171,5 +180,9 @@ func newConvertCmd(codec okf.Codec, cfg *config.Config) *cobra.Command {
 	cmd.Flags().BoolVar(&groupByType, "group-by-type", false, "append an additive \"# Catalog\" of all concepts grouped by type to the root index.md")
 	cmd.Flags().BoolVar(&includeBacklinks, "include-backlinks", false, "annotate catalog entries with inbound resolved edges (requires --group-by-type)")
 	cmd.Flags().BoolVar(&includeGraph, "include-graph", false, "annotate catalog entries with outbound resolved edges (requires --group-by-type)")
+	cmd.Flags().StringVar(&specVersion, "spec", string(okf.DefaultSpecVersion), "target OKF spec version to declare in root index.md (0.3 or 0.2)")
+	cmd.Flags().StringVar(&bundleTitle, "title", "", "bundle display title written into root index.md frontmatter (OKF v0.3 §8.1)")
+	cmd.Flags().StringVar(&bundleDescription, "description", "", "one-sentence bundle routing description written into root index.md frontmatter (OKF v0.3 §8.1)")
+	cmd.Flags().StringVar(&bundleLicense, "license", "", "SPDX license expression or path written into root index.md frontmatter (OKF v0.3 §8.1)")
 	return cmd
 }

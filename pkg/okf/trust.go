@@ -20,8 +20,9 @@ import (
 // key in the trust vocabulary (spec.go specRules.TrustFields) is attestation- or
 // provenance-carrying and is protected by ProtectedTrustKeys below.
 var refreshableLifecycleKeys = map[string]bool{
-	"status":      true,
-	"stale_after": true,
+	"status":        true,
+	"superseded_by": true,
+	"stale_after":   true,
 }
 
 // ProtectedTrustKeys returns the trust/attestation-carrying frontmatter keys
@@ -52,25 +53,43 @@ func ProtectedTrustKeys() []string {
 	return out
 }
 
-// IsValidActor reports whether actor follows the actor convention (spec §7):
-// "<producer>/<version>" for tools/agents, or one of the "human:", "process:",
-// "team:" prefixes for people, processes, and teams. Empty is not valid here;
-// callers skip empty values before calling.
+// IsValidActor reports whether actor follows the OKF v0.3 actor convention
+// (spec §7): "<producer>/<version>" for tools/agents, or "<scheme>:<id>" for
+// people, teams, processes, and other schemes (with a lowercase scheme name
+// starting with [a-z] and a non-empty id). Empty is not valid here; callers
+// skip empty values before calling.
 func IsValidActor(actor string) bool {
 	actor = strings.TrimSpace(actor)
 	if actor == "" {
 		return false
 	}
-	for _, p := range []string{"human:", "process:", "team:"} {
-		if strings.HasPrefix(actor, p) {
-			return len(actor) > len(p)
+	if i := strings.IndexByte(actor, ':'); i > 0 {
+		scheme := actor[:i]
+		id := actor[i+1:]
+		if isValidActorScheme(scheme) && strings.TrimSpace(id) != "" {
+			return true
 		}
+		return false
 	}
-	// "<producer>/<version>": a single slash with non-empty sides.
+	// "<producer>/<version>": a single slash with non-empty sides and no whitespace.
 	if i := strings.IndexByte(actor, '/'); i > 0 && i < len(actor)-1 {
 		return !strings.ContainsAny(actor, " \t")
 	}
 	return false
+}
+
+func isValidActorScheme(s string) bool {
+	if s == "" || s[0] < 'a' || s[0] > 'z' {
+		return false
+	}
+	for i := 1; i < len(s); i++ {
+		c := s[i]
+		if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 // isoDateLayouts accept the ISO 8601 date shape the spec uses. Validation is a

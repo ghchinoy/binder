@@ -90,7 +90,24 @@ type SpecVersion string
 type Bundle struct {
 	Root       string
 	OKFVersion SpecVersion // declared ONLY in root index.md (spec §12)
-	Concepts   []*Concept
+	// VersionDeclared reports whether the root index.md explicitly declared
+	// okf_version. When false, OKFVersion holds the default and consumers may
+	// apply §12.1 v0.2 compatibility fallbacks.
+	VersionDeclared bool
+	// RootMetadata holds the parsed frontmatter of the bundle-root index.md
+	// (okf_version, title, description, license, and x-* extension keys; spec
+	// §8.1), so producers regenerating index.md preserve it verbatim.
+	RootMetadata *OrderedMap
+	// RootOriginalFrontmatter holds the raw bytes of the root index.md
+	// frontmatter block when parsed from disk, for byte-faithful preservation on
+	// index regeneration (spec §8.1 MUST).
+	RootOriginalFrontmatter []byte
+	Concepts                []*Concept
+
+	// SkippedNonConcepts lists non-reserved .md files (such as README.md,
+	// AGENTS.md, or SKILL.md) that carried no frontmatter or no non-empty type
+	// and were skipped as non-concepts on load (spec §3.2). Sorted by rel path.
+	SkippedNonConcepts []string
 
 	// Unparsed lists the non-reserved concept files whose original frontmatter
 	// could not be parsed. Each such file is NOT dropped: the loader recovers it
@@ -153,19 +170,25 @@ type Link struct {
 	TargetID  string // resolved bundle-relative concept ID, or "" if unresolved
 	Text      string // link text (relationship label by convention)
 	Resolved  bool   // whether TargetID names a concept in the bundle
+	// Origin distinguishes body Markdown links ("" or "link") from §6.4
+	// frontmatter path-field edges ("path_field:<key>", e.g.
+	// "path_field:superseded_by"), so downstream consumers such as knot can
+	// separate prose edges from typed lifecycle/provenance fields.
+	Origin string
 }
 
-// TrustSignals is a typed projection of the v0.2 trust vocabulary (spec §5/§10).
+// TrustSignals is a typed projection of the OKF trust vocabulary (spec §5/§10).
 // It is derived from Frontmatter on parse; Frontmatter stays authoritative so
 // unknown/forward keys are never lost.
 type TrustSignals struct {
-	Sources     []Source
-	UsageWindow *DateRange
-	Generated   *Actorstamp
-	Verified    []Actorstamp
-	Status      string // draft|stable|deprecated ("" ⇒ stable, spec §5.4)
-	StaleAfter  string // YYYY-MM-DD (spec §5.5), "" if absent
-	Attested    bool   // type == "Attested Computation" (spec §10); presence only in Phase 1
+	Sources      []Source
+	UsageWindow  *DateRange
+	Generated    *Actorstamp
+	Verified     []Actorstamp
+	Status       string // draft|stable|deprecated ("" ⇒ stable, spec §5.4)
+	SupersededBy string // optional forwarding path when status == deprecated (spec §5.4)
+	StaleAfter   string // RFC 3339 date-time or full-date (spec §5.5), "" if absent
+	Attested     bool   // type == "Attested Computation" with runtime + attester (spec §10.2)
 }
 
 // Actorstamp is a { by, at } pair used by generated and verified (spec §5.2).

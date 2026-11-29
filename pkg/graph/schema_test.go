@@ -52,7 +52,7 @@ func TestDescribeNodeLabelsAndCounts(t *testing.T) {
 // Node/Edge model the `graph` export emits — parity by construction.
 func TestDescribePropertyDeclarationsMatchModel(t *testing.T) {
 	wantNode := []string{"id", "title", "type", "tier", "stale"}
-	wantEdge := []string{"from", "to", "text"}
+	wantEdge := []string{"from", "to", "text", "origin"}
 
 	if got := nodeProperties(); !slices.Equal(got, wantNode) {
 		t.Errorf("nodeProperties() = %v, want %v", got, wantNode)

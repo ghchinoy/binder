@@ -30,6 +30,9 @@ type Edge struct {
 	From string `json:"from"`
 	To   string `json:"to"`
 	Text string `json:"text,omitempty"`
+	// Origin distinguishes §6.4 frontmatter path-field edges ("path_field:<key>")
+	// from ordinary body Markdown links (omitted when empty or "link").
+	Origin string `json:"origin,omitempty"`
 }
 
 // Model is the extracted node/edge set.
@@ -65,7 +68,11 @@ func EdgesFromConcepts(concepts []*okf.Concept) []Edge {
 	for _, c := range concepts {
 		for _, l := range c.Links {
 			if l.Resolved && l.TargetID != "" && exists[l.TargetID] {
-				edges = append(edges, Edge{From: c.ID, To: l.TargetID, Text: l.Text})
+				origin := l.Origin
+				if origin == "link" {
+					origin = "" // omit default body-link origin for compact/backward-compatible JSON
+				}
+				edges = append(edges, Edge{From: c.ID, To: l.TargetID, Text: l.Text, Origin: origin})
 			}
 		}
 	}
@@ -76,7 +83,10 @@ func EdgesFromConcepts(concepts []*okf.Concept) []Edge {
 		if edges[i].To != edges[j].To {
 			return edges[i].To < edges[j].To
 		}
-		return edges[i].Text < edges[j].Text
+		if edges[i].Text != edges[j].Text {
+			return edges[i].Text < edges[j].Text
+		}
+		return edges[i].Origin < edges[j].Origin
 	})
 	if len(edges) > 1 {
 		dedup := edges[:1]

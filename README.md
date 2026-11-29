@@ -1,19 +1,20 @@
 # binder
 
 A Go command-line tool and library that converts a plain-markdown corpus into a
-conformant [Open Knowledge Format (OKF) v0.2](https://github.com/GoogleCloudPlatform/open-knowledge-format)
-bundle and validates OKF bundles against the spec's conformance rules.
+conformant [Open Knowledge Format (OKF) v0.3](https://github.com/open-knowledge-format/open-knowledge-format)
+(and v0.2) bundle and validates OKF bundles against the spec's conformance rules.
 
 ![license](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![go](https://img.shields.io/badge/go-1.26.1+-00ADD8)
 
 `binder` turns an existing Markdown repository into an attested, graph-navigable
-OKF v0.2 knowledge bundle. It extracts relationship signals (wikilinks, anchor
-links, frontmatter references, hashtags), maps corpus-native provenance into the
-OKF trust vocabulary, generates per-directory `index.md` navigation, lints source
-corpora before conversion, projects property graphs for Spanner SQL/PGQ, and
-serves as both a stdio MCP server (`binder mcp`) and an installable Agent Plugin
-(`okf-convert`).
+OKF v0.3 knowledge bundle. It extracts relationship signals (wikilinks, anchor
+links, frontmatter references, §6.4 path-field edges, hashtags), maps
+corpus-native provenance into the OKF trust vocabulary (with v0.3 current-only
+verification tiers and `superseded_by` lifecycle pointers), generates and
+preserves per-directory `index.md` metadata (§8.1), lints source corpora before
+conversion, projects property graphs for Spanner SQL/PGQ, and serves as both a
+stdio MCP server (`binder mcp`) and an installable Agent Plugin (`okf-convert`).
 
 ## Table of Contents
 
@@ -243,14 +244,14 @@ binder infer path/to/corpus
 ```text
 bundle: path/to/bundle
 concepts: 2, reserved files: 1
-scope: reserved-file structure (index.md, log.md) not validated; verdict covers concept files only
-RESULT: conformant (OKF 0.2)
+RESULT: conformant (OKF 0.3)
 ```
 
-The `scope:` line appears whenever the bundle has reserved files, because
-structural validation of `index.md`/`log.md` is not implemented in this release.
-A `conformant` verdict covers the concept files only. It is not a claim about a
-surface the validator never examined.
+`validate` checks both concept frontmatter (§11.1) and reserved-file structure
+(`index.md` and `log.md`, §8/§9). In OKF v0.3 bundles, non-concept `.md` files
+without frontmatter or `type` (such as `README.md`) are skipped with an advisory
+warning rather than failing conformance; pass `--spec 0.2` to enforce strict
+v0.2 rules.
 
 ### Agent-ready machine-readable output (`--json`) and exit codes
 
@@ -278,7 +279,7 @@ binder validate path/to/bundle --json
     "num_concepts": 2,
     "num_reserved": 1,
     "findings": [],
-    "reserved_structure_checked": false
+    "reserved_structure_checked": true
   }
 }
 ```
@@ -302,7 +303,7 @@ prose and `--json` mode):
 |---|---|
 | `0` | Success. Advisories (broken links, true orphans, staleness, recovered frontmatter, missing trust, non-conformant `status` values) may be present; they are reported but never gate unless `--strict` is set. Entrypoints, and the read-boundary normalization advisory, are reported and **never** gate. |
 | `1` | Gating findings: `validate` spec §11 non-conformance (always), `review --require-tier` violations, or, under `--strict`, the per-command advisory/finding set, which excludes the read-boundary normalization advisory (see [Strict mode](docs/user_guide.md#strict-mode)). |
-| `2` | Usage error: anything wrong with the command line **or with the config file that feeds it**. Unknown subcommand (`binder bogus`); unknown flag; wrong number of positional arguments; `convert` with neither `-o` nor `--dry-run`; `--json` conflicting with `--format`; an unknown `graph --format`; a malformed `--today`, `--verified-by`, `--require-tier`, `--type-map`, `--status-map`, `--stale-after-map`, or empty `--external-root` value; `enrich --overwrite-keys` naming a protected trust-provenance key (the whole run is refused and nothing is written); an unknown `config` key; and an unreadable `<corpus>`/`<src>` for `lint`, `enrich`, and `infer`. A bad value in `.binder.yaml` fails the same way before the command runs (for example, `verified_by: "agent:bot"` makes *every* subcommand exit 2). |
+| `2` | Usage error: anything wrong with the command line **or with the config file that feeds it**. Unknown subcommand (`binder bogus`); unknown flag; wrong number of positional arguments; `convert` with neither `-o` nor `--dry-run`; `--json` conflicting with `--format`; an unknown `graph --format`; a malformed `--today`, `--verified-by`, `--require-tier`, `--type-map`, `--status-map`, `--stale-after-map`, or empty `--external-root` value; `enrich --overwrite-keys` naming a protected trust-provenance key (the whole run is refused and nothing is written); an unknown `config` key; and an unreadable `<corpus>`/`<src>` for `lint`, `enrich`, and `infer`. A bad value in `.binder.yaml` fails the same way before the command runs (for example, `verified_by: "not-an-actor"` makes *every* subcommand exit 2). |
 | `3` | I/O or internal error: an unreadable bundle or source for `convert`, `validate`, `index`, `review`, and `graph`, or a write failure. |
 
 **Never-reject governs corpus content. The command line has its own contract.**
@@ -522,9 +523,6 @@ schemas and examples.
 - **A community-core codec adapter** (e.g. `--okf-impl=community`): a second
   `Codec` behind the existing interface, slotted in only after it is confirmed
   byte-complete against the golden bundles.
-- **Structural validation of the reserved files** `index.md` and `log.md`.
-  `validate` checks concept files only and prints a `scope:` line saying so
-  (see [Usage](#usage)).
 - **Cosign signatures, SBOMs, and a `winget` package** for releases;
   `checksums.txt` is the integrity artifact today (see
   [Installation](#installation)).

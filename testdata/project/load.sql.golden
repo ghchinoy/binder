@@ -7,10 +7,10 @@
 -- are deterministically ordered: nodes by node_key, edges in resolved-link order.
 -- No cloud credentials are used to emit this file.
 
-INSERT INTO Nodes (node_key, title, type, tier, stale, stale_after) VALUES
-  ('node-alpha', 'Alpha', 'Guide', 'human-reviewed', true, DATE '2020-01-01'),
-  ('node-beta', 'Beta', 'Note', 'machine-confirmed', false, NULL),
-  ('node-gamma', 'Gamma', 'Guide', 'unverified', false, DATE '2099-01-01');
+INSERT INTO Nodes (node_key, title, type, tier, stale, stale_after, generated_at) VALUES
+  ('node-alpha', 'Alpha', 'Guide', 'human-reviewed', true, DATE '2020-01-01', NULL),
+  ('node-beta', 'Beta', 'Note', 'machine-confirmed', false, NULL, '2026-01-01T00:00:00Z'),
+  ('node-gamma', 'Gamma', 'Guide', 'unverified', false, DATE '2099-01-01', NULL);
 
 INSERT INTO Edges (from_key, to_key, rel) VALUES
   ('node-alpha', 'node-beta', 'Beta'),

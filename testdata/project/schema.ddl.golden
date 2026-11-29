@@ -10,12 +10,13 @@
 -- recomputes tier/stale from stale_after + NodeVerified).
 
 CREATE TABLE Nodes (
-  node_key    STRING(MAX) NOT NULL,  -- OQ-6: NodeKeyFor(concept, id_key); never minted
-  title       STRING(MAX),
-  type        STRING(MAX),           -- OQ-7: the OKF concept type
-  tier        STRING(MAX),           -- OQ-8: frozen trust-tier snapshot as of projected_as_of
-  stale       BOOL,                  -- OQ-8: frozen staleness snapshot as of projected_as_of
-  stale_after DATE,                  -- OQ-8: raw authored input; keeps stale re-derivable
+  node_key     STRING(MAX) NOT NULL,  -- OQ-6: NodeKeyFor(concept, id_key); never minted
+  title        STRING(MAX),
+  type         STRING(MAX),           -- OQ-7: the OKF concept type
+  tier         STRING(MAX),           -- OQ-8: frozen trust-tier snapshot as of projected_as_of
+  stale        BOOL,                  -- OQ-8: frozen staleness snapshot as of projected_as_of
+  stale_after  DATE,                  -- OQ-8: raw authored input; keeps stale re-derivable
+  generated_at STRING(MAX),           -- OKF v0.3 §5.3: generated.at; bounds current verifications
 ) PRIMARY KEY (node_key);
 
 CREATE TABLE Edges (

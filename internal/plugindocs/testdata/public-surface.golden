@@ -24,7 +24,7 @@ type ConfigSetResult struct {File string `json:"file"`; Key string `json:"key"`;
 type ConfigUnsetRequest struct {Existed bool; File string; Key string; Version string}
 type ConfigUnsetResult struct {File string `json:"file"`; Key string `json:"key"`; Status string `json:"status"`}
   func (ConfigUnsetResult) EncodeJSON(w io.Writer) error
-type ConvertRequest struct {CanonicalizeStatus bool; DefaultType string; DryRun bool; ExternalRoots []string; FMRefKeysRaw string; GroupByType bool; IncludeBacklinks bool; IncludeGraph bool; MapCitations bool; MapDraft bool; Now time.Time; Out string; SourceKeysRaw string; Src string; StaleAfterMapRaw string; StatusMapRaw string; Strict bool; TrustOrigin TrustOrigin; TypeMapRaw string; VerifiedBy string; Version string; WorkspaceRoot string}
+type ConvertRequest struct {BundleDescription string; BundleLicense string; BundleTitle string; CanonicalizeStatus bool; DefaultType string; DryRun bool; ExternalRoots []string; FMRefKeysRaw string; GroupByType bool; IncludeBacklinks bool; IncludeGraph bool; MapCitations bool; MapDraft bool; Now time.Time; Out string; SourceKeysRaw string; Spec okf.SpecVersion; Src string; StaleAfterMapRaw string; StatusMapRaw string; Strict bool; TrustOrigin TrustOrigin; TypeMapRaw string; VerifiedBy string; Version string; WorkspaceRoot string}
 type ConvertResult struct {Report *convert.Report}
   func (ConvertResult) EncodeJSON(w io.Writer) error
   func (ConvertResult) Gate(strict bool) error
@@ -90,11 +90,11 @@ func IsValidActor(actor string) bool
 func IsValidISODate(s string) bool
 func ProtectedTrustKeys() []string
 type Actorstamp struct {At string; By string}
-type Bundle struct {Concepts []*Concept; OKFVersion SpecVersion; Root string; RootVersionUnparsed *UnparsedConcept; Unparsed []UnparsedConcept}
+type Bundle struct {Concepts []*Concept; OKFVersion SpecVersion; Root string; RootMetadata *OrderedMap; RootOriginalFrontmatter []byte; RootVersionUnparsed *UnparsedConcept; SkippedNonConcepts []string; Unparsed []UnparsedConcept; VersionDeclared bool}
 type Codec interface {ConceptIDFromRel(rel string) (id string, ok bool); IsReservedFile(name string) bool; ParseConcept(relPath string, raw []byte) (*Concept, error); RelFromConceptID(id string) (rel string, err error); Serialize(c *Concept) ([]byte, error)}
 type Concept struct {Body string; Frontmatter *OrderedMap; ID string; Links []Link; OriginalFrontmatter []byte; RelPath string; Trust TrustSignals; Type string}
 type DateRange struct {From string; To string}
-type Link struct {RawTarget string; Resolved bool; TargetID string; Text string}
+type Link struct {Origin string; RawTarget string; Resolved bool; TargetID string; Text string}
 type OrderedMap struct {}
   func (*OrderedMap) Delete(key string) bool
   func (*OrderedMap) Get(key string) (any, bool)
@@ -105,5 +105,5 @@ type OrderedMap struct {}
 type Source struct {Author string; ID string; LastModified string; Resource string; Title string; UsageCount string}
 type Span struct {End int; Start int}
 type SpecVersion string
-type TrustSignals struct {Attested bool; Generated *Actorstamp; Sources []Source; StaleAfter string; Status string; UsageWindow *DateRange; Verified []Actorstamp}
+type TrustSignals struct {Attested bool; Generated *Actorstamp; Sources []Source; StaleAfter string; Status string; SupersededBy string; UsageWindow *DateRange; Verified []Actorstamp}
 type UnparsedConcept struct {Err string `json:"error"`; ID string `json:"id,omitempty"`; RelPath string `json:"rel_path"`}

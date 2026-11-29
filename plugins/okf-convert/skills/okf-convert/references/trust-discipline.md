@@ -65,22 +65,26 @@ healthy, so binder cannot be its own check.
   `--verified-by` flag or the MCP `convert` `verified_by` input), never a
   non-explicit global-config default.
 
-## The three invariants (from OKF v0.2)
+## The three invariants (from OKF v0.3)
 
 1. **Never store a credibility score or trust tier.** Record objective signals
    (`generated`, `verified` events, `sources`); the *tier* (`unverified` /
-   `machine-confirmed` / `human-reviewed`) is **derived on read** (`binder
-   review` computes it, and `binder review --require-tier` can enforce a tier
-   floor of `unverified`, `machine-confirmed`, or `human-reviewed` in CI with
-   per-concept shortfall reasons; it is never written to frontmatter). No
-   `score`/`credibility`/`tier` keys.
+   `machine-confirmed` / `human-reviewed`) is **derived on read from current
+   verifications only** (`verified.at >= generated.at`, requiring both `by` and
+   `at`, §5.3). Older verifications stay in frontmatter as history without
+   elevating the active tier. `binder review` computes it, and `binder review
+   --require-tier` can enforce a tier floor of `unverified`, `machine-confirmed`,
+   or `human-reviewed` in CI with per-concept shortfall reasons; it is never
+   written to frontmatter. No `score`/`credibility`/`tier` keys.
 2. **Never reject or drop unknown keys/types.** Preserve producer-defined keys
-   verbatim; unknown `type` values are legal.
+   verbatim at every nesting level (`x-<producer>-<name>` keys are reserved from
+   future spec collisions, §4.1); unknown `type` values are legal.
 3. **Broken links and missing optional fields are legal.** Never invent a target,
    a source, or a verifier to make a report look cleaner. (`validate` raises an
-   advisory when a `verified[]` entry omits `at`, and accepts both `YYYY-MM-DD`
-   dates and ISO 8601 datetimes on `stale_after`, `sources[].last_modified`, and
-   `usage_window`.)
+   advisory when a `verified[]` entry omits `at`, accepts both RFC 3339
+   `date-time` with offset and `full-date` `YYYY-MM-DD` timestamps on
+   `stale_after`, `sources[].last_modified`, and `usage_window`, and treats an
+   unparseable `stale_after` as stale rather than fresh per §5.5.)
 
 ## The binder-driving rules (the crux)
 
@@ -137,8 +141,8 @@ tool-agnostic **`okf-authoring`** plugin's reference:
 > [`ghchinoy/agent-skills` → `plugins/okf-authoring` →
 > `references/trust-vocabulary.md`](https://github.com/ghchinoy/agent-skills/blob/main/plugins/okf-authoring/references/trust-vocabulary.md)
 
-The OKF v0.2 spec those definitions derive from is
-[`GoogleCloudPlatform/open-knowledge-format` → `SPEC.md`](https://github.com/GoogleCloudPlatform/open-knowledge-format/blob/main/SPEC.md).
+The OKF v0.3 spec those definitions derive from is
+[`open-knowledge-format/open-knowledge-format` → `SPEC.md`](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md).
 
 That is a **documentation pointer, not a runtime dependency**: Agent Plugins are
 self-contained and this skill resolves nothing across repos at run time. Note

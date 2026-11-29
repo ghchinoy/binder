@@ -37,6 +37,25 @@ func ToProto(b *okf.Bundle, today string) (*okfv1pb.Bundle, error) {
 	out := &okfv1pb.Bundle{
 		OkfVersion: ver,
 	}
+	if b.RootMetadata != nil {
+		rmMap := map[string]any{}
+		for _, k := range b.RootMetadata.Keys() {
+			v, _ := b.RootMetadata.Get(k)
+			rmMap[k] = v
+		}
+		if st, err := structpb.NewStruct(rmMap); err == nil {
+			out.RootFrontmatter = st
+		}
+		if v, ok := b.RootMetadata.Get("title"); ok {
+			out.Title = okfrules.AsString(v)
+		}
+		if v, ok := b.RootMetadata.Get("description"); ok {
+			out.Description = okfrules.AsString(v)
+		}
+		if v, ok := b.RootMetadata.Get("license"); ok {
+			out.License = okfrules.AsString(v)
+		}
+	}
 
 	concepts := append([]*okf.Concept(nil), b.Concepts...)
 	sort.Slice(concepts, func(i, j int) bool { return concepts[i].ID < concepts[j].ID })
@@ -106,6 +125,7 @@ func ConceptToProto(c *okf.Concept, today string) (*okfv1pb.Concept, error) {
 			TargetId:  l.TargetID,
 			Text:      l.Text,
 			Resolved:  l.Resolved,
+			Origin:    l.Origin,
 		})
 	}
 
@@ -144,19 +164,20 @@ func ConceptToProto(c *okf.Concept, today string) (*okfv1pb.Concept, error) {
 	}
 
 	return &okfv1pb.Concept{
-		Id:          c.ID,
-		RelPath:     rel,
-		Type:        c.Type,
-		Title:       getStr("title"),
-		Description: getStr("description"),
-		Resource:    getStr("resource"),
-		Tags:        tags,
-		Sources:     sources,
-		UsageWindow: uw,
-		Generated:   gen,
-		Verified:    verified,
-		Status:      c.Trust.Status,
-		StaleAfter:  c.Trust.StaleAfter,
+		Id:           c.ID,
+		RelPath:      rel,
+		Type:         c.Type,
+		Title:        getStr("title"),
+		Description:  getStr("description"),
+		Resource:     getStr("resource"),
+		Tags:         tags,
+		Sources:      sources,
+		UsageWindow:  uw,
+		Generated:    gen,
+		Verified:     verified,
+		Status:       c.Trust.Status,
+		SupersededBy: c.Trust.SupersededBy,
+		StaleAfter:   c.Trust.StaleAfter,
 		Derived: &okfv1pb.DerivedTrust{
 			Tier:     string(okfrules.TrustTier(c)),
 			Stale:    okfrules.IsStale(c, today),
@@ -180,8 +201,22 @@ func FromProto(pb *okfv1pb.Bundle, root string) (*okf.Bundle, error) {
 		ver = okf.DefaultSpecVersion
 	}
 	b := &okf.Bundle{
-		Root:       root,
-		OKFVersion: ver,
+		Root:            root,
+		OKFVersion:      ver,
+		VersionDeclared: pb.GetOkfVersion() != "",
+	}
+	if pb.GetRootFrontmatter() != nil {
+		rm := okfrules.NewOrderedMap()
+		raw := pb.GetRootFrontmatter().AsMap()
+		keys := make([]string, 0, len(raw))
+		for k := range raw {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			rm.Set(k, raw[k])
+		}
+		b.RootMetadata = rm
 	}
 	for _, pc := range pb.GetConcepts() {
 		c := ConceptFromProto(pc)
@@ -229,6 +264,7 @@ func ConceptFromProto(pc *okfv1pb.Concept) *okf.Concept {
 	setIfAbsent("description", pc.GetDescription())
 	setIfAbsent("resource", pc.GetResource())
 	setIfAbsent("status", pc.GetStatus())
+	setIfAbsent("superseded_by", pc.GetSupersededBy())
 	setIfAbsent("stale_after", pc.GetStaleAfter())
 
 	typ := pc.GetType()
@@ -247,6 +283,7 @@ func ConceptFromProto(pc *okfv1pb.Concept) *okf.Concept {
 			TargetID:  l.GetTargetId(),
 			Text:      l.GetText(),
 			Resolved:  l.GetResolved(),
+			Origin:    l.GetOrigin(),
 		})
 	}
 

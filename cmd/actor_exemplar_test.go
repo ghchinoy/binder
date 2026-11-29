@@ -62,7 +62,7 @@ func TestActorExemplarTracksLiveVersion(t *testing.T) {
 	t.Run("site 2: invalid-actor usage error", func(t *testing.T) {
 		isolateConfig(t)
 		src := mkCorpus(t)
-		err := runCLIErr(t, "convert", src, "-o", t.TempDir(), "--verified-by", "agent:bot")
+		err := runCLIErr(t, "convert", src, "-o", t.TempDir(), "--verified-by", "not-an-actor")
 		if err == nil {
 			t.Fatalf("invalid actor must be a usage error, got nil")
 		}

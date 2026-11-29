@@ -65,13 +65,19 @@ func TestNeighborsDirections(t *testing.T) {
 	const gm = "metrics/gross-margin"
 
 	out := idx.Neighbors("", gm, "out", "")
-	wantOut := []string{"computations/gross-margin-period", "metrics/gross-margin-legacy", "metrics/revenue"}
+	wantOut := []string{
+		"computations/gross-margin-period",
+		"metrics/gross-margin-legacy",
+		"metrics/revenue",
+		"policies/margin-standard",
+		"policies/revenue-recognition",
+	}
 	if ids := nodeIDs(out.Nodes); !slices.Equal(ids, wantOut) {
 		t.Fatalf("out neighbors = %v, want %v", ids, wantOut)
 	}
-	// The two parallel gross-margin -> gross-margin-legacy edges both appear.
-	if len(out.Edges) != 4 {
-		t.Fatalf("out edges = %d (%v), want 4", len(out.Edges), edgeTriples(out.Edges))
+	// Four body links plus two OKF v0.3 §6.4 sources.resource path-field edges.
+	if len(out.Edges) != 6 {
+		t.Fatalf("out edges = %d (%v), want 6", len(out.Edges), edgeTriples(out.Edges))
 	}
 	if out.NotFound {
 		t.Error("existing node must not be not_found")
@@ -123,6 +129,8 @@ func TestNeighborhoodDepths(t *testing.T) {
 	wantNodes := []string{
 		"computations/gross-margin-period", "computations/revenue-ytd",
 		"metrics/gross-margin", "metrics/gross-margin-legacy", "metrics/revenue",
+		"policies/margin-standard", "policies/revenue-recognition",
+		"skills/run-on-bq", "tables/orders",
 	}
 	if ids := nodeIDs(got.Nodes); !slices.Equal(ids, wantNodes) {
 		t.Fatalf("neighborhood nodes = %v, want %v", ids, wantNodes)
@@ -133,15 +141,19 @@ func TestNeighborhoodDepths(t *testing.T) {
 		{"computations/gross-margin-period", 1},
 		{"metrics/gross-margin-legacy", 1},
 		{"metrics/revenue", 1},
+		{"policies/margin-standard", 1},
+		{"policies/revenue-recognition", 1},
 		{"computations/revenue-ytd", 2},
+		{"skills/run-on-bq", 2},
+		{"tables/orders", 2},
 	}
 	if !slices.Equal(got.Depths, wantDepths) {
 		t.Fatalf("depths = %v, want %v", got.Depths, wantDepths)
 	}
 
-	// Induced subgraph on the reached nodes includes the reverse cycle edge.
-	if len(got.Edges) != 7 {
-		t.Fatalf("neighborhood edges = %d (%v), want 7", len(got.Edges), edgeTriples(got.Edges))
+	// Induced subgraph on all 9 reached nodes includes all 25 directed edges (body + §6.4 path-field edges).
+	if len(got.Edges) != 25 {
+		t.Fatalf("neighborhood edges = %d (%v), want 25", len(got.Edges), edgeTriples(got.Edges))
 	}
 }
 
@@ -220,8 +232,9 @@ func TestPathShortest(t *testing.T) {
 
 func TestPathUnreachable(t *testing.T) {
 	idx := acmeIndex(t)
-	// tables/orders has no outgoing edges, so nothing is reachable from it.
-	got := idx.Path("", "tables/orders", "metrics/gross-margin", "out", MaxDepth)
+	// skills/run-on-bq has no outgoing edges (body or §6.4 path-field), so
+	// nothing is reachable from it.
+	got := idx.Path("", "skills/run-on-bq", "metrics/gross-margin", "out", MaxDepth)
 	if got.Exists {
 		t.Fatal("path should not exist")
 	}
