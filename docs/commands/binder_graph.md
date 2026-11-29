@@ -19,11 +19,11 @@ binder graph <bundle> [flags]
 ### Options
 
 ```
-      --format string   output format: dot|json|graphml|html (default "dot")
-  -h, --help            help for graph
-      --json            alias for --format json (the raw {nodes,edges} export, not the report envelope)
-  -o, --output string   write graph to a file instead of stdout
-      --today string    date (YYYY-MM-DD) used for staleness; defaults to now
+      --format string       output format: dot|json|graphml|html (default "dot")
+  -h, --help[=true|false]   help for graph
+      --json[=true|false]   alias for --format json (the raw {nodes,edges} export, not the report envelope)
+  -o, --output string       write graph to a file instead of stdout
+      --today string        date (YYYY-MM-DD) used for staleness; defaults to now
 ```
 
 ### SEE ALSO

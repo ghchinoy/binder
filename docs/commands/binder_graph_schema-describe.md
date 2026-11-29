@@ -21,9 +21,9 @@ binder graph schema-describe <bundle> [flags]
 ### Options
 
 ```
-  -h, --help            help for schema-describe
-      --id-key string   frontmatter key to prefer as the stable node key; empty falls back to path-as-identity (spec §2)
-      --today string    date (YYYY-MM-DD) used for staleness; defaults to now
+  -h, --help[=true|false]   help for schema-describe
+      --id-key string       frontmatter key to prefer as the stable node key; empty falls back to path-as-identity (spec §2)
+      --today string        date (YYYY-MM-DD) used for staleness; defaults to now
 ```
 
 ### SEE ALSO

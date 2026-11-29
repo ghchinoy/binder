@@ -17,11 +17,11 @@ binder index <bundle> [flags]
 ### Options
 
 ```
-      --dry-run             report which index.md files would be written without writing
-      --group-by-type       append an additive "# Catalog" of all concepts grouped by type to the root index.md
-  -h, --help                help for index
-      --include-backlinks   annotate catalog entries with inbound resolved edges (requires --group-by-type)
-      --include-graph       annotate catalog entries with outbound resolved edges (requires --group-by-type)
+      --dry-run[=true|false]             report which index.md files would be written without writing
+      --group-by-type[=true|false]       append an additive "# Catalog" of all concepts grouped by type to the root index.md
+  -h, --help[=true|false]                help for index
+      --include-backlinks[=true|false]   annotate catalog entries with inbound resolved edges (requires --group-by-type)
+      --include-graph[=true|false]       annotate catalog entries with outbound resolved edges (requires --group-by-type)
 ```
 
 ### SEE ALSO

@@ -20,10 +20,10 @@ binder validate <bundle> [flags]
 ### Options
 
 ```
-  -h, --help          help for validate
-      --json          emit the validation result as deterministic JSON (schema binder.report/v1) instead of prose
-      --spec string   override OKF spec version (0.3 or 0.2; default auto-detects from root index.md)
-      --strict        gate (exit 1) on trust well-formedness advisories, not just hard non-conformance
+  -h, --help[=true|false]     help for validate
+      --json[=true|false]     emit the validation result as deterministic JSON (schema binder.report/v1) instead of prose
+      --spec string           override OKF spec version (0.3 or 0.2; default auto-detects from root index.md)
+      --strict[=true|false]   gate (exit 1) on trust well-formedness advisories, not just hard non-conformance
 ```
 
 ### SEE ALSO

@@ -9,8 +9,8 @@ binder config list [flags]
 ### Options
 
 ```
-  -h, --help   help for list
-      --json   emit the resolved config as deterministic JSON (schema binder.config/v1)
+  -h, --help[=true|false]   help for list
+      --json[=true|false]   emit the resolved config as deterministic JSON (schema binder.config/v1)
 ```
 
 ### SEE ALSO

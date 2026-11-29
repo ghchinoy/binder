@@ -30,7 +30,7 @@ binder graph query <bundle> --op <verb> [flags]
       --depth int           neighborhood: BFS depth, required, 1..5
       --direction string    neighbors/neighborhood/path: out|in|both (default out)
       --from string         path: the source node id (required for path)
-  -h, --help                help for query
+  -h, --help[=true|false]   help for query
       --id string           lookup/neighbors/neighborhood: the subject node id (path-derived concept id)
       --id-key string       accepted for parity with schema-describe; does NOT re-key traversal identity in this version
       --label string        lookup: the concept type to list; pattern: the source concept type (required for pattern)

@@ -9,7 +9,7 @@ binder [flags]
 ### Options
 
 ```
-  -h, --help   help for binder
+  -h, --help[=true|false]   help for binder
 ```
 
 ### SEE ALSO

@@ -33,11 +33,11 @@ binder project <bundle> --out <dir> [flags]
 ### Options
 
 ```
-  -h, --help            help for project
-      --id-key string   authored frontmatter key to use as node identity; falls back to path identity per concept
-      --out string      output directory for emitted artifacts (required)
-      --target string   projection target dialect (only "spanner" in v0.4.0) (default "spanner")
-      --today string    date (YYYY-MM-DD) used for the frozen tier/stale snapshot; defaults to now
+  -h, --help[=true|false]   help for project
+      --id-key string       authored frontmatter key to use as node identity; falls back to path identity per concept
+      --out string          output directory for emitted artifacts (required)
+      --target string       projection target dialect (only "spanner" in v0.4.0) (default "spanner")
+      --today string        date (YYYY-MM-DD) used for the frozen tier/stale snapshot; defaults to now
 ```
 
 ### SEE ALSO

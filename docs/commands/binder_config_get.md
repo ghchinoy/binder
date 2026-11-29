@@ -9,8 +9,8 @@ binder config get <key> [flags]
 ### Options
 
 ```
-  -h, --help   help for get
-      --json   emit the result as JSON (schema binder.config/v1)
+  -h, --help[=true|false]   help for get
+      --json[=true|false]   emit the result as JSON (schema binder.config/v1)
 ```
 
 ### SEE ALSO

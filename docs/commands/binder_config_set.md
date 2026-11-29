@@ -17,9 +17,9 @@ binder config set <key> <value> [flags]
 ### Options
 
 ```
-  -g, --global   write setting to global user config (~/.config/binder/config.yaml) instead of ./.binder.yaml
-  -h, --help     help for set
-      --json     emit the result as JSON (schema binder.config/v1)
+  -g, --global[=true|false]   write setting to global user config (~/.config/binder/config.yaml) instead of ./.binder.yaml
+  -h, --help[=true|false]     help for set
+      --json[=true|false]     emit the result as JSON (schema binder.config/v1)
 ```
 
 ### SEE ALSO

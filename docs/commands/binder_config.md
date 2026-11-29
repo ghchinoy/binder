@@ -16,8 +16,8 @@ binder config [flags]
 ### Options
 
 ```
-  -h, --help   help for config
-      --json   emit the resolved config as deterministic JSON (schema binder.config/v1)
+  -h, --help[=true|false]   help for config
+      --json[=true|false]   emit the resolved config as deterministic JSON (schema binder.config/v1)
 ```
 
 ### SEE ALSO

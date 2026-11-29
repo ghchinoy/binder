@@ -33,11 +33,11 @@ binder lint <corpus> [flags]
 ### Options
 
 ```
-      --entrypoint strings   concept id or path to treat as an entrypoint, not an orphan (repeatable); root README.md is recognized automatically
-  -h, --help                 help for lint
-      --json                 emit the lint report as deterministic JSON (schema binder.report/v1) instead of prose
-      --strict               gate (exit 1) when any lint finding is present; without it lint never gates (never-reject)
-      --today string         date (YYYY-MM-DD) used for staleness; defaults to now
+      --entrypoint strings    concept id or path to treat as an entrypoint, not an orphan (repeatable); root README.md is recognized automatically
+  -h, --help[=true|false]     help for lint
+      --json[=true|false]     emit the lint report as deterministic JSON (schema binder.report/v1) instead of prose
+      --strict[=true|false]   gate (exit 1) when any lint finding is present; without it lint never gates (never-reject)
+      --today string          date (YYYY-MM-DD) used for staleness; defaults to now
 ```
 
 ### SEE ALSO

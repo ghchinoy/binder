@@ -14,9 +14,9 @@ binder config unset <key> [flags]
 ### Options
 
 ```
-  -g, --global   remove setting from global user config (~/.config/binder/config.yaml) instead of ./.binder.yaml
-  -h, --help     help for unset
-      --json     emit the result as JSON (schema binder.config/v1)
+  -g, --global[=true|false]   remove setting from global user config (~/.config/binder/config.yaml) instead of ./.binder.yaml
+  -h, --help[=true|false]     help for unset
+      --json[=true|false]     emit the result as JSON (schema binder.config/v1)
 ```
 
 ### SEE ALSO
