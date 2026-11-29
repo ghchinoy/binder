@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.11.0](https://github.com/ghchinoy/binder/compare/v0.10.0...v0.11.0) (2026-11-29)
+
+
+### Features
+
+* **validate:** add upstream W108 footnote, W116 license/path-field, and W118 log-order advisories ([7801bbe](https://github.com/ghchinoy/binder/commit/7801bbe20418093b4f93060d54c261860a3b0124))
+
+
+### Bug Fixes
+
+* **validate:** advise when Attested Computation executor.receipt is missing or not a list (§10.2) ([49bf5ca](https://github.com/ghchinoy/binder/commit/49bf5ca1f9e6d02fa546db6ae63205b4121bd206))
+
+
+### Documentation
+
+* **plugin:** align okf-convert v1.3.0 and README with OKF v0.3 upstream skills and okf-migrate ([77ca6fa](https://github.com/ghchinoy/binder/commit/77ca6fad6d5f6528ab64b8f5d014198ae3b031ff))
+* refresh transcript version literals for v0.10.0 ([37f9e84](https://github.com/ghchinoy/binder/commit/37f9e84e980edc1493a6b90952c68cee598f7bf3))
+* **site:** update Starlight site, root CLI help, and concept docs from OKF v0.2 to v0.3 ([41826ed](https://github.com/ghchinoy/binder/commit/41826edbf4d14ed616a4233ab1ea37db31d6ac3a))
+
 ## [0.10.0](https://github.com/ghchinoy/binder/compare/v0.9.1...v0.10.0) (2026-11-29)
 
 
