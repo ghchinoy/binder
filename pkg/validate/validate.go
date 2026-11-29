@@ -16,12 +16,10 @@ package validate
 
 import (
 	"fmt"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
 
@@ -89,61 +87,18 @@ func Bundle(root string, codec okf.Codec, spec okf.SpecVersion) (*Result, error)
 		return nil, &os.PathError{Op: "validate", Path: root, Err: os.ErrInvalid}
 	}
 
-	absRoot, err := filepath.Abs(root)
+	files, skippedSymlinks, err := okfrules.WalkMarkdownFilesChecked(root)
 	if err != nil {
 		return nil, err
 	}
-	if evalRoot, err := filepath.EvalSymlinks(absRoot); err == nil {
-		absRoot = evalRoot
-	}
-
-	var files []string
 	var symlinkAdvisories []okfrules.Finding
-
-	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		// Spec §3.2 rule 4: dot-files and dot-directories are not part of the bundle.
-		if p != root && strings.HasPrefix(d.Name(), ".") {
-			if d.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		// Spec §3.2 rule 5 & §6: do not follow symlinks escaping the bundle root.
-		if d.Type()&os.ModeSymlink != 0 {
-			rel, rerr := filepath.Rel(root, p)
-			if rerr != nil {
-				rel = p
-			}
-			target, serr := filepath.EvalSymlinks(p)
-			if serr != nil || !isWithinRoot(absRoot, target) {
-				symlinkAdvisories = append(symlinkAdvisories, okfrules.Finding{
-					ConceptID: filepath.ToSlash(rel),
-					Severity:  okfrules.SeverityAdvisory,
-					Message:   "skipped symlink resolving outside bundle root (spec §3.2)",
-				})
-				if d.IsDir() {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-		}
-		if d.IsDir() || !strings.EqualFold(filepath.Ext(d.Name()), ".md") {
-			return nil
-		}
-		rel, err := filepath.Rel(root, p)
-		if err != nil {
-			return err
-		}
-		files = append(files, filepath.ToSlash(rel))
-		return nil
-	})
-	if err != nil {
-		return nil, err
+	for _, rel := range skippedSymlinks {
+		symlinkAdvisories = append(symlinkAdvisories, okfrules.Finding{
+			ConceptID: rel,
+			Severity:  okfrules.SeverityAdvisory,
+			Message:   "skipped symlink resolving outside bundle root (spec §3.2)",
+		})
 	}
-	sort.Strings(files)
 
 	// Detect effective spec version from root index.md if caller did not pin one.
 	effectiveSpec := spec
@@ -328,12 +283,4 @@ func hasFrontmatterFence(raw []byte) bool {
 		firstLine = text[:idx]
 	}
 	return firstLine == "---"
-}
-
-func isWithinRoot(absRoot, target string) bool {
-	rel, err := filepath.Rel(absRoot, target)
-	if err != nil {
-		return false
-	}
-	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }

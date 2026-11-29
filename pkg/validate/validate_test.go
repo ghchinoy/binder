@@ -173,6 +173,51 @@ func TestReservedStructureChecked(t *testing.T) {
 			t.Errorf("expected 3 reserved-file errors (subdir index fm, log fm, bad log date), got %d: %v", len(res.Errors()), res.Errors())
 		}
 	})
+
+	t.Run("root index.md with malformed YAML fails conformance (§8.1/§11.1)", func(t *testing.T) {
+		dir := writeBundle(t, map[string]string{
+			"index.md": "---\ntitle: Unquoted: Colon\n---\n\n# Root\n",
+			"a.md":     "---\ntype: Note\n---\n\nBody\n",
+		})
+		res, err := validate.Bundle(dir, native.New(), okf.DefaultSpecVersion)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Conformant() {
+			t.Fatal("malformed root index.md frontmatter must fail conformance")
+		}
+	})
+
+	t.Run("dot-files, dot-dirs, and external symlink escapes are skipped safely (§3.2)", func(t *testing.T) {
+		dir := writeBundle(t, map[string]string{
+			"index.md":       "---\nokf_version: \"0.3\"\n---\n",
+			".git/broken.md": "---\n: : bad yaml\n---\n",
+			".hidden.md":     "---\n: : bad yaml\n---\n",
+			"a.md":           "---\ntype: Note\ntitle: A\n---\n\nBody\n",
+		})
+		outsideDir := t.TempDir()
+		outsideFile := filepath.Join(outsideDir, "secret.md")
+		if err := os.WriteFile(outsideFile, []byte("---\n: : bad\n---\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(outsideFile, filepath.Join(dir, "escape.md")); err != nil {
+			t.Fatal(err)
+		}
+
+		res, err := validate.Bundle(dir, native.New(), okf.DefaultSpecVersion)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res.Conformant() {
+			t.Fatalf("dot-paths and external symlinks must not cause errors: %v", res.Errors())
+		}
+		if res.NumConcepts != 1 {
+			t.Errorf("NumConcepts = %d, want 1", res.NumConcepts)
+		}
+		if len(res.Advisories()) != 1 {
+			t.Errorf("expected 1 symlink-escape advisory, got %v", res.Advisories())
+		}
+	})
 }
 
 func TestValidateNeverRejectsOptional(t *testing.T) {

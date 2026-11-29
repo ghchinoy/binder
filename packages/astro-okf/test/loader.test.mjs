@@ -234,3 +234,60 @@ test("a re-load replaces the store rather than accumulating stale entries", asyn
   await loader.load(context);
   assert.equal(store.keys().length, first);
 });
+
+test("OKF v0.3: skips non-concept .md files, preserves nested x-* keys, keeps scalar tags intact, and filters tierBasis to current verifications", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "astro-okf-v03-"));
+  try {
+    await writeFile(join(dir, "index.md"), '---\nokf_version: "0.3"\ntitle: V03 Test\n---\n');
+    await writeFile(join(dir, "README.md"), "# Repo Readme\n\nPlain markdown without frontmatter.\n");
+    await writeFile(join(dir, "SKILL.md"), "---\nname: okf-skill\ndescription: No type field\n---\n# Skill\n");
+    await writeFile(
+      join(dir, "metric.md"),
+      [
+        "---",
+        "type: Metric",
+        'tags: "revenue, gross"',
+        "status: deprecated",
+        "superseded_by: /other.md",
+        "sources:",
+        "  id: s1",
+        "  resource: https://example.com/policy",
+        "generated:",
+        "  by: reference_agent/gemini-2.5-pro",
+        '  at: "2026-09-02T10:00:00Z"',
+        "  x-acme-run: run-42",
+        "verified:",
+        '  - { by: "human:jsmith", at: "2026-08-25T09:00:00Z", x-acme-note: "old review" }',
+        '  - { by: "process:nightly", at: "2026-09-03T02:00:00Z", x-acme-job: "job-7" }',
+        "---",
+        "",
+        "# Metric",
+      ].join("\n"),
+    );
+
+    const { store, context } = createContext({ schema: okfSchema(), root: here });
+    await okfLoader({ bundle: dir, now: () => NOW }).load(context);
+
+    // Non-concept README.md and SKILL.md skipped cleanly (§3.2).
+    assert.deepEqual(store.keys(), ["metric"]);
+
+    const entry = store.get("metric");
+    // Scalar comma-bearing tag MUST NOT be split (§11.2).
+    assert.deepEqual(entry.data.tags, ["revenue, gross"]);
+    // Single-mapping sources coerced to 1-element list (§11.2).
+    assert.equal(entry.data.sources.length, 1);
+    assert.equal(entry.data.sources[0].id, "s1");
+    // superseded_by preserved (§5.4).
+    assert.equal(entry.data.superseded_by, "/other.md");
+    // Nested x-* extension keys survive inside generated and verified (§4.1).
+    assert.equal(entry.data.generated["x-acme-run"], "run-42");
+    assert.equal(entry.data.verified[0]["x-acme-note"], "old review");
+    assert.equal(entry.data.verified[1]["x-acme-job"], "job-7");
+    // Current-only tier derivation (§5.3): historical human review ignored; current process -> machine-confirmed.
+    assert.equal(entry.data._okf.tier, "machine-confirmed");
+    assert.equal(entry.data._okf.tierBasis.length, 1);
+    assert.equal(entry.data._okf.tierBasis[0].by, "process:nightly");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

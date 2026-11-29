@@ -72,3 +72,46 @@ func TestLoadV03NonConceptsDotPathsSymlinksAndPathFieldEdges(t *testing.T) {
 		t.Errorf("missing resolved path_field:superseded_by edge; links = %+v", old.Links)
 	}
 }
+
+// TestLoadV02BarePathFallbackGatedByVersion proves OKF v0.3 §12.1: bare
+// root-relative path fields resolve via fallback when okf_version is "0.2" (or
+// omitted), and do NOT fall back to the bundle root when okf_version is "0.3".
+func TestLoadV02BarePathFallbackGatedByVersion(t *testing.T) {
+	loadVer := func(t *testing.T, ver string) *okf.Bundle {
+		t.Helper()
+		root := t.TempDir()
+		if ver != "" {
+			write(t, root, "index.md", "---\nokf_version: \""+ver+"\"\n---\n")
+		}
+		write(t, root, "tables/orders.md", "---\ntype: Table\n---\n# Orders\n")
+		write(t, root, "metrics/rev.md", "---\ntype: Metric\nsources:\n  - resource: tables/orders.md\n---\n# Rev\n")
+		b, err := bundle.Load(root, native.New())
+		if err != nil {
+			t.Fatalf("Load(%s): %v", ver, err)
+		}
+		return b
+	}
+
+	hasSourceEdge := func(b *okf.Bundle) bool {
+		for _, c := range b.Concepts {
+			if c.ID == "metrics/rev" {
+				for _, l := range c.Links {
+					if l.Origin == "path_field:sources.resource" && l.TargetID == "tables/orders" && l.Resolved {
+						return true
+					}
+				}
+			}
+		}
+		return false
+	}
+
+	if !hasSourceEdge(loadVer(t, "0.2")) {
+		t.Error("v0.2 bundle did not resolve bare root-relative path field via §12.1 fallback")
+	}
+	if !hasSourceEdge(loadVer(t, "")) {
+		t.Error("unversioned bundle did not resolve bare root-relative path field via §12.1 fallback")
+	}
+	if hasSourceEdge(loadVer(t, "0.3")) {
+		t.Error("v0.3 bundle unexpectedly resolved bare path field from bundle root (§6.2 forbids it)")
+	}
+}

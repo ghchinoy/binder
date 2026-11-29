@@ -6,13 +6,11 @@
 package bundle
 
 import (
-	"io/fs"
 	"net/url"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 
 	"github.com/ghchinoy/binder/internal/okfrules"
@@ -42,50 +40,10 @@ func Load(root string, codec okf.Codec) (*okf.Bundle, error) {
 		return nil, &os.PathError{Op: "load", Path: root, Err: os.ErrInvalid}
 	}
 
-	absRoot, err := filepath.Abs(root)
+	rels, err := okfrules.WalkMarkdownFiles(root)
 	if err != nil {
 		return nil, err
 	}
-	if evalRoot, err := filepath.EvalSymlinks(absRoot); err == nil {
-		absRoot = evalRoot
-	}
-
-	var rels []string
-	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		// Spec §3.2 rule 4: files and directories starting with '.' are not part of the bundle.
-		if p != root && strings.HasPrefix(d.Name(), ".") {
-			if d.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		// Spec §3.2 rule 5 & §6: do not follow symlinks escaping the bundle root.
-		if d.Type()&os.ModeSymlink != 0 {
-			target, serr := filepath.EvalSymlinks(p)
-			if serr != nil || !isWithinRoot(absRoot, target) {
-				if d.IsDir() {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-		}
-		if d.IsDir() || !strings.EqualFold(filepath.Ext(d.Name()), ".md") {
-			return nil
-		}
-		rel, err := filepath.Rel(root, p)
-		if err != nil {
-			return err
-		}
-		rels = append(rels, filepath.ToSlash(rel))
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	sort.Strings(rels)
 
 	lg, _ := codec.(okfrules.LinkGraph)
 	b := &okf.Bundle{Root: root, OKFVersion: okf.DefaultSpecVersion}
@@ -149,14 +107,6 @@ func Load(root string, codec okf.Codec) (*okf.Bundle, error) {
 	}
 
 	return b, nil
-}
-
-func isWithinRoot(absRoot, target string) bool {
-	rel, err := filepath.Rel(absRoot, target)
-	if err != nil {
-		return false
-	}
-	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 func hasFrontmatterFence(raw []byte) bool {

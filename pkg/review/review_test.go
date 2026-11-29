@@ -277,6 +277,39 @@ func TestApplyRequiredTierShortfalls(t *testing.T) {
 	}
 }
 
+func TestReviewHistoricalVerifiedDisclosureAndShortfall(t *testing.T) {
+	rewritten := concept("metrics/rev", "Metric", "Revenue")
+	rewritten.Trust = okf.TrustSignals{
+		Generated: &okf.Actorstamp{By: "reference_agent/gemini-2.5-pro", At: "2026-09-02T10:00:00Z"},
+		Verified:  []okf.Actorstamp{{By: "human:alice", At: "2026-08-25T09:00:00Z"}},
+	}
+	clean := concept("metrics/clean", "Metric", "Clean")
+	clean.Trust = okf.TrustSignals{
+		Generated: &okf.Actorstamp{By: "reference_agent/gemini-2.5-pro", At: "2026-09-02T10:00:00Z"},
+		Verified:  []okf.Actorstamp{{By: "human:alice", At: "2026-09-03T09:00:00Z"}},
+	}
+
+	b := &okf.Bundle{Root: "/b", Concepts: []*okf.Concept{rewritten, clean}}
+	r := Review(b, "2026-09-10", nil)
+	r.ApplyRequiredTier(b, okfrules.TierHumanReviewed)
+
+	if len(r.HistoricalVerified) != 1 || r.HistoricalVerified[0] != "metrics/rev" {
+		t.Fatalf("HistoricalVerified = %v, want [metrics/rev]", r.HistoricalVerified)
+	}
+	if len(r.BelowRequiredTier) != 1 || r.BelowRequiredTier[0].Concept != "metrics/rev" {
+		t.Fatalf("BelowRequiredTier = %+v, want [metrics/rev]", r.BelowRequiredTier)
+	}
+	if !strings.Contains(r.BelowRequiredTier[0].Reason, "predate generated.at") {
+		t.Errorf("shortfall reason = %q, want message mentioning predate generated.at", r.BelowRequiredTier[0].Reason)
+	}
+
+	// Negative control: clean bundle omits HistoricalVerified.
+	rClean := Review(&okf.Bundle{Root: "/b", Concepts: []*okf.Concept{clean}}, "2026-09-10", nil)
+	if len(rClean.HistoricalVerified) != 0 {
+		t.Errorf("clean bundle reported HistoricalVerified = %v, want empty", rClean.HistoricalVerified)
+	}
+}
+
 // concept is a tiny helper to build a concept with a title and links.
 func concept(id, typ, title string, links ...okf.Link) *okf.Concept {
 	fm := okfrules.NewOrderedMap()

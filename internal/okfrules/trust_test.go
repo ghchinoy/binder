@@ -187,8 +187,95 @@ func TestIsValidISODateTime(t *testing.T) {
 	if !isValidISODateTime("2026-06-30") {
 		t.Error("date-only content stamp should be tolerated as a datetime")
 	}
+	if isValidISODateTime("2026-06-30T14:00:00") {
+		t.Error("offset-less datetime must be rejected per OKF v0.3 §5")
+	}
 	if isValidISODateTime("yesterday") {
 		t.Error("garbage datetime should be invalid")
+	}
+}
+
+func TestV03ValidateTrustAttestedSupersededSourcesAndActors(t *testing.T) {
+	// Single-item bare mapping sources coercion (§11.2).
+	singleSrcFM := fmFrom("type", "Metric", "sources", map[string]any{"id": "s1", "resource": "https://example.com"})
+	ts := ProjectTrust(singleSrcFM, "Metric")
+	if len(ts.Sources) != 1 || ts.Sources[0].ID != "s1" {
+		t.Fatalf("bare single-mapping sources not coerced to 1-element list: %+v", ts.Sources)
+	}
+
+	// Custom lowercase <scheme>:<id> actors valid (§7); uppercase near-miss invalid.
+	if !okf.IsValidActor("service:billing") {
+		t.Error("custom lowercase scheme 'service:billing' must be valid per OKF v0.3 §7")
+	}
+	if okf.IsValidActor("Human:bob") {
+		t.Error("uppercase near-miss scheme 'Human:bob' must be invalid")
+	}
+
+	// superseded_by on non-deprecated concept advises (§5.4).
+	supFM := fmFrom("type", "Metric", "status", "stable", "superseded_by", "/metrics/new.md")
+	supC := &okf.Concept{ID: "m", Type: "Metric", Frontmatter: supFM, Trust: ProjectTrust(supFM, "Metric")}
+	var supJoined string
+	for _, f := range ValidateTrust(supC, SpecV03) {
+		supJoined += f.Message + "\n"
+	}
+	if !contains(supJoined, "superseded_by") {
+		t.Errorf("expected superseded_by advisory on stable concept, got:\n%s", supJoined)
+	}
+
+	// Malformed Attested Computation advisories (§10.2 / §10.3): map-shaped
+	// parameters, scalar executor/attester, and missing # Computation heading.
+	attFM := fmFrom(
+		"type", AttestedComputationType,
+		"runtime", "bigquery",
+		"parameters", map[string]any{"horizon": "3.5"},
+		"executor", "process:sql-runner",
+		"attester", "process:sql-attester",
+	)
+	attC := &okf.Concept{
+		ID:          "comp/bad",
+		Type:        AttestedComputationType,
+		Frontmatter: attFM,
+		Body:        "# Definition\n\nSELECT 1\n",
+		Trust:       ProjectTrust(attFM, AttestedComputationType),
+	}
+	if attC.Trust.Attested {
+		t.Error("scalar attester must not satisfy Trust.Attested (spec §10.2)")
+	}
+	var attJoined string
+	for _, f := range ValidateTrust(attC, SpecV03) {
+		attJoined += f.Message + "\n"
+	}
+	for _, want := range []string{
+		"'attester' must be a mapping",
+		"'executor' must be a mapping",
+		"parameters must be a list",
+		"# Computation",
+	} {
+		if !contains(attJoined, want) {
+			t.Errorf("missing Attested Computation advisory %q; got:\n%s", want, attJoined)
+		}
+	}
+
+	// Positive control: fully valid v0.3 Attested Computation produces 0 advisories.
+	goodAttFM := fmFrom(
+		"type", AttestedComputationType,
+		"runtime", "bigquery",
+		"parameters", []any{map[string]any{"name": "year", "type": "integer", "required": true}},
+		"executor", map[string]any{"resource": "/skills/run-bq.md"},
+		"attester", map[string]any{"resource": "/attesters/sql.py"},
+	)
+	goodAttC := &okf.Concept{
+		ID:          "comp/good",
+		Type:        AttestedComputationType,
+		Frontmatter: goodAttFM,
+		Body:        "# Computation\n\n```sql\nSELECT 1\n```\n",
+		Trust:       ProjectTrust(goodAttFM, AttestedComputationType),
+	}
+	if !goodAttC.Trust.Attested {
+		t.Error("valid Attested Computation must derive Attested=true")
+	}
+	if got := ValidateTrust(goodAttC, SpecV03); len(got) != 0 {
+		t.Errorf("valid Attested Computation produced unexpected advisories: %v", got)
 	}
 }
 

@@ -133,8 +133,8 @@ func TestDerivationRecompute(t *testing.T) {
 	dates := []string{"2010-01-01", "2020-06-15", "2026-08-18", "2099-12-31", "2100-01-01"}
 	for _, pn := range p.Nodes {
 		c := conceptByKey[pn.Key]
-		// (a)/(d): tier recomputed from stored NodeVerified rows == TrustTier.
-		if got, want := RecomputeTier(rowsByKey[pn.Key]), okfrules.TrustTier(c); got != want {
+		// (a)/(d): tier recomputed from stored NodeVerified rows + generated_at == TrustTier.
+		if got, want := RecomputeTier(rowsByKey[pn.Key], pn.GeneratedAt), okfrules.TrustTier(c); got != want {
 			t.Errorf("node %q: RecomputeTier=%q, TrustTier=%q", pn.Key, got, want)
 		}
 		for _, d := range dates {
@@ -143,6 +143,21 @@ func TestDerivationRecompute(t *testing.T) {
 				t.Errorf("node %q as-of %s: RecomputeStale=%v, IsStale=%v", pn.Key, d, got, want)
 			}
 		}
+	}
+
+	// OKF v0.3 §5.3 parity: historical human review predating generated.at must
+	// downgrade identically across RecomputeTier and okfrules.TrustTier.
+	histConcept := projConcept("hist", "Metric", "Hist", nil,
+		okf.TrustSignals{
+			Generated: &okf.Actorstamp{By: "reference_agent/gemini-2.5-pro", At: "2026-09-02T10:00:00Z"},
+			Verified: []okf.Actorstamp{
+				{By: "human:jsmith", At: "2026-08-25T09:00:00Z"},
+				{By: "process:nightly", At: "2026-09-03T02:00:00Z"},
+			},
+		}, nil)
+	hp := Project(&okf.Bundle{Root: "/hist", Concepts: []*okf.Concept{histConcept}}, ProjectOptions{Today: projToday})
+	if got, want := RecomputeTier(hp.NodeVerifiedRows(), hp.Nodes[0].GeneratedAt), okfrules.TrustTier(histConcept); got != want || got != okfrules.TierMachineConfirmed {
+		t.Errorf("v0.3 historical verification parity: RecomputeTier=%q, TrustTier=%q, want machine-confirmed", got, want)
 	}
 
 	// And ISO 8601 datetime stale_after (upstream OKF PR #6) also round-trips and
