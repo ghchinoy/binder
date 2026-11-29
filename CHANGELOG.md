@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.10.0](https://github.com/ghchinoy/binder/compare/v0.9.1...v0.10.0) (2026-11-29)
+
+
+### Features
+
+* add OKF v0.3 support, §8/§9 reserved-file validation, §6.4 path-field edges, astro-okf parity, and upstream spec watch ([#94](https://github.com/ghchinoy/binder/issues/94)) ([404b146](https://github.com/ghchinoy/binder/commit/404b14695a2910277ed3fe46d437f6194996b373))
+
+
+### Build System
+
+* bump pflag v1.1.0, goldmark v1.8.7, genai v1.77.0 and regenerate command docs ([6388f0b](https://github.com/ghchinoy/binder/commit/6388f0b81bc9b3c3e45f5f37828d6bbefb10d7c5))
+
+
+### Continuous Integration
+
+* bump actions/setup-go ([#264](https://github.com/ghchinoy/binder/issues/264)) ([91b8eb9](https://github.com/ghchinoy/binder/commit/91b8eb968df5f114f7cd2945e2832c88629685e8))
+* bump astro from 7.4.2 to 7.4.13 ([#263](https://github.com/ghchinoy/binder/issues/263)) ([07b64f1](https://github.com/ghchinoy/binder/commit/07b64f1b588cd06af184663bbd4ebd8bbaaa4af3))
+
 ## [0.9.1](https://github.com/ghchinoy/binder/compare/v0.9.0...v0.9.1) (2026-10-28)
 
 
