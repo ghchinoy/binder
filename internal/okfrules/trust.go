@@ -389,8 +389,13 @@ func validateAttestedComputation(c *okf.Concept, add func(string)) {
 		exec := asStringMap(rawExec)
 		if exec == nil {
 			add("Attested Computation 'executor' must be a mapping with 'resource' (spec §10.2)")
-		} else if strings.TrimSpace(asString(exec["resource"])) == "" {
-			add("Attested Computation 'executor' is missing 'resource' (spec §10.2)")
+		} else {
+			if strings.TrimSpace(asString(exec["resource"])) == "" {
+				add("Attested Computation 'executor' is missing 'resource' (spec §10.2)")
+			}
+			if _, ok := exec["receipt"].([]any); !ok {
+				add("Attested Computation 'executor.receipt' must be a list of fields returned by a run (spec §10.2)")
+			}
 		}
 	}
 	if rawParams, ok := fmGet(fm, "parameters"); ok && rawParams != nil {

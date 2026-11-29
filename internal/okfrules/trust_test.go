@@ -256,12 +256,35 @@ func TestV03ValidateTrustAttestedSupersededSourcesAndActors(t *testing.T) {
 		}
 	}
 
+	// Missing executor.receipt triggers §10.2 advisory (parity with upstream validate.py W114).
+	noReceiptFM := fmFrom(
+		"type", AttestedComputationType,
+		"runtime", "bigquery",
+		"parameters", []any{map[string]any{"name": "year", "type": "integer", "required": true}},
+		"executor", map[string]any{"resource": "/skills/run-bq.md"},
+		"attester", map[string]any{"resource": "/attesters/sql.py"},
+	)
+	noReceiptC := &okf.Concept{
+		ID:          "comp/no-receipt",
+		Type:        AttestedComputationType,
+		Frontmatter: noReceiptFM,
+		Body:        "# Computation\n\n```sql\nSELECT 1\n```\n",
+		Trust:       ProjectTrust(noReceiptFM, AttestedComputationType),
+	}
+	var nrJoined string
+	for _, f := range ValidateTrust(noReceiptC, SpecV03) {
+		nrJoined += f.Message + "\n"
+	}
+	if !contains(nrJoined, "executor.receipt") {
+		t.Errorf("expected executor.receipt advisory when receipt is absent, got:\n%s", nrJoined)
+	}
+
 	// Positive control: fully valid v0.3 Attested Computation produces 0 advisories.
 	goodAttFM := fmFrom(
 		"type", AttestedComputationType,
 		"runtime", "bigquery",
 		"parameters", []any{map[string]any{"name": "year", "type": "integer", "required": true}},
-		"executor", map[string]any{"resource": "/skills/run-bq.md"},
+		"executor", map[string]any{"resource": "/skills/run-bq.md", "receipt": []any{"job_id", "executed_sql", "result"}},
 		"attester", map[string]any{"resource": "/attesters/sql.py"},
 	)
 	goodAttC := &okf.Concept{
