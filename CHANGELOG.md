@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.11.0](https://github.com/ghchinoy/binder/compare/v0.10.0...v0.11.0) (2026-12-12)
+
+
+### Features
+
+* **fs:** confine bundle walks and reads with stdlib os.OpenRoot ([7f86aca](https://github.com/ghchinoy/binder/commit/7f86aca8db4f767879be22bd03e883e35f63612b))
+* **validate:** add upstream W108 footnote, W116 license/path-field, and W118 log-order advisories ([7801bbe](https://github.com/ghchinoy/binder/commit/7801bbe20418093b4f93060d54c261860a3b0124))
+* **validate:** emit upstream finding codes and line numbers, add superseded_by chain walker, and tighten external computation checks ([ad883c7](https://github.com/ghchinoy/binder/commit/ad883c7ea9d5646e85d209ce72e77404da98bf59))
+* **yaml:** switch to go.yaml.in/yaml/v3 and enforce E007 duplicate-key and nesting-depth checks ([9e3e905](https://github.com/ghchinoy/binder/commit/9e3e9053b86ec6aa3c46196b7d45162a1e57a655))
+
+
+### Bug Fixes
+
+* **validate:** advise when Attested Computation executor.receipt is missing or not a list (§10.2) ([49bf5ca](https://github.com/ghchinoy/binder/commit/49bf5ca1f9e6d02fa546db6ae63205b4121bd206))
+
+
+### Documentation
+
+* **plugin:** align okf-convert v1.3.0 and README with OKF v0.3 upstream skills and okf-migrate ([77ca6fa](https://github.com/ghchinoy/binder/commit/77ca6fad6d5f6528ab64b8f5d014198ae3b031ff))
+* refresh transcript version literals for v0.10.0 ([37f9e84](https://github.com/ghchinoy/binder/commit/37f9e84e980edc1493a6b90952c68cee598f7bf3))
+* **site:** update Starlight site, root CLI help, and concept docs from OKF v0.2 to v0.3 ([41826ed](https://github.com/ghchinoy/binder/commit/41826edbf4d14ed616a4233ab1ea37db31d6ac3a))
+
 ## [0.10.0](https://github.com/ghchinoy/binder/compare/v0.9.1...v0.10.0) (2026-11-29)
 
 
