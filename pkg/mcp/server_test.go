@@ -35,7 +35,7 @@ const testVersion = "0.1.0"
 
 // goldenBundle is a stable, conformant OKF v0.2 fixture shared with the
 // validate/review/graph tests.
-const goldenBundle = "../../testdata/okf-bundles/acme_retail"
+const goldenBundle = "../../testdata/upstream-golden/acme_retail"
 
 // binderBin is the path to a binder binary built once for the CLI parity tests.
 var binderBin string

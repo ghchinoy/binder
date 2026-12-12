@@ -11,7 +11,7 @@ import (
 // acmeBundle is the stable, conformant fixture shared with the graph/list_graphs
 // tests. fixedToday pins staleness so hand-computed expectations hold.
 const (
-	acmeBundle = "../../testdata/okf-bundles/acme_retail"
+	acmeBundle = "../../testdata/upstream-golden/acme_retail"
 	fixedToday = "2026-08-15"
 )
 

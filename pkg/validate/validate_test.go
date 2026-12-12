@@ -11,7 +11,7 @@ import (
 	"github.com/ghchinoy/binder/pkg/validate"
 )
 
-const goldenBundles = "../../testdata/okf-bundles"
+const goldenBundles = "../../testdata/upstream-golden"
 
 // TestValidateGoldenBundles is the Phase-1 conformance gate: binder MUST accept
 // every spec-provided golden bundle (they are, by construction, valid OKF v0.2).

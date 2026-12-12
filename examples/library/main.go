@@ -37,7 +37,7 @@ import (
 )
 
 func main() {
-	bundle := "testdata/okf-bundles/acme_retail"
+	bundle := "testdata/upstream-golden/acme_retail"
 	if len(os.Args) > 1 {
 		bundle = os.Args[1]
 	}

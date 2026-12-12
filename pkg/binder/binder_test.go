@@ -169,7 +169,7 @@ func TestLintConcurrent(t *testing.T) {
 // invalid tier name.
 func TestReviewRequireTier(t *testing.T) {
 	svc := binder.New(native.New())
-	bundleDir := "../../testdata/okf-bundles/acme_retail"
+	bundleDir := "../../testdata/upstream-golden/acme_retail"
 
 	// "unverified" is a valid spec tier and must succeed with 0 shortfalls.
 	resUnv, err := svc.Review(t.Context(), binder.ReviewRequest{

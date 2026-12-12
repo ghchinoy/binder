@@ -4,7 +4,7 @@ You can test `binder` against real knowledge graphs right away without building 
 corpus from scratch. Clone the companion
 [`ghchinoy/okf-bundles`](https://github.com/ghchinoy/okf-bundles) repository
 (CC0-1.0 public domain) or inspect the four Google Cloud reference bundles in
-`testdata/okf-bundles/`.
+`testdata/upstream-golden/`.
 
 ## The `ghchinoy/okf-bundles` collection
 

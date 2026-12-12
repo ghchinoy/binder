@@ -2412,7 +2412,7 @@ Over stdio a single `tools/call` looks like this; the report is a JSON string in
 
 A runnable sample bundle and its graph views live in
 [`docs/examples/graph-sample/`](examples/graph-sample/); the examples below are
-reproducible against it and against the shipped `testdata/okf-bundles/acme_retail`.
+reproducible against it and against the shipped `testdata/upstream-golden/acme_retail`.
 
 ### The graph model
 
@@ -2615,7 +2615,7 @@ key keeps its path id.
 `binder.report/v1` envelope whose `result` carries the `op`, the echoed `query`, a
 [`node_key`](#the-node_key-echo) object, and (where a node/edge set applies)
 `nodes[]` and `edges[]`. `nodes` are sorted by `id`; `edges` by `from, to, text`. The
-examples below run against `testdata/okf-bundles/acme_retail`.
+examples below run against `testdata/upstream-golden/acme_retail`.
 
 #### The five operations
 

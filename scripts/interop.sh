@@ -77,7 +77,7 @@ expect_agree_invalid() { # <label> <bundle>
 }
 
 echo "== 1. golden bundles: both validators must accept (bidirectional agreement) =="
-for b in testdata/okf-bundles/*/; do
+for b in testdata/upstream-golden/*/; do
   [[ -d "$b" ]] || continue
   expect_agree_valid "golden:$(basename "$b")" "$b"
 done

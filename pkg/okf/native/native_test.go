@@ -10,7 +10,7 @@ import (
 	"github.com/ghchinoy/binder/pkg/okf"
 )
 
-const goldenBundles = "../../../testdata/okf-bundles"
+const goldenBundles = "../../../testdata/upstream-golden"
 
 // TestRoundTripByteFaithful is the core §3.2 guarantee: parsing a real OKF
 // concept and serializing it back with no edits reproduces the source bytes

@@ -19,7 +19,7 @@ import (
 
 func TestToProtoAndFromProtoRoundTrip(t *testing.T) {
 	codec := native.New()
-	orig, err := bundle.Load("../../testdata/okf-bundles/acme_retail", codec)
+	orig, err := bundle.Load("../../testdata/upstream-golden/acme_retail", codec)
 	if err != nil {
 		t.Fatalf("bundle.Load() returned unexpected error: %v", err)
 	}
