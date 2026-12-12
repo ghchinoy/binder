@@ -156,6 +156,49 @@ func TestParseConceptCyclicAliasDoesNotStackOverflow(t *testing.T) {
 	}
 }
 
+func TestParseDuplicateKeysAndNestingDepth(t *testing.T) {
+	c := New()
+
+	// Top-level duplicate key must be rejected with E007-class error and file line.
+	topDup := "---\ntype: Note\ntitle: First\ntitle: Second\n---\n\n# Doc\n"
+	if _, err := c.ParseConcept("dup.md", []byte(topDup)); err == nil {
+		t.Fatal("top-level duplicate key should fail ParseConcept")
+	} else if !strings.Contains(err.Error(), `duplicate key "title"`) || !strings.Contains(err.Error(), "line 4") {
+		t.Errorf("top-level duplicate key error = %q, want duplicate key \"title\" at line 4", err.Error())
+	}
+
+	// Nested mapping duplicate key must also be rejected (prevents verified/generated shadowing).
+	nestedDup := "---\ntype: Note\ngenerated:\n  by: tool/1.0\n  by: evil/1.0\n---\n\n# Doc\n"
+	if _, err := c.ParseConcept("nested.md", []byte(nestedDup)); err == nil {
+		t.Fatal("nested duplicate key should fail ParseConcept")
+	} else if !strings.Contains(err.Error(), `duplicate key "by"`) {
+		t.Errorf("nested duplicate key error = %q, want duplicate key \"by\"", err.Error())
+	}
+
+	// Excessive nesting depth must be rejected cleanly without stack overflow.
+	var sb strings.Builder
+	sb.WriteString("---\ntype: Note\ndeep: ")
+	for range 80 {
+		sb.WriteString("[")
+	}
+	sb.WriteString("1")
+	for range 80 {
+		sb.WriteString("]")
+	}
+	sb.WriteString("\n---\n\n# Doc\n")
+	if _, err := c.ParseConcept("deep.md", []byte(sb.String())); err == nil {
+		t.Fatal("80-deep nested YAML should fail ParseConcept with nesting depth error")
+	} else if !strings.Contains(err.Error(), "nesting depth") {
+		t.Errorf("deep nesting error = %q, want substring 'nesting depth'", err.Error())
+	}
+
+	// Reasonable nesting (depth 8) succeeds cleanly.
+	okNested := "---\ntype: Note\nmeta:\n  a:\n    b:\n      c:\n        d: ok\n---\n\n# Doc\n"
+	if _, err := c.ParseConcept("ok.md", []byte(okNested)); err != nil {
+		t.Fatalf("reasonable nested YAML should succeed, got: %v", err)
+	}
+}
+
 func TestSerializeSynthesisedFrontmatter(t *testing.T) {
 	// A concept the converter built from plain markdown: no OriginalFrontmatter,
 	// so Serialize canonically encodes, top-level order preserved.

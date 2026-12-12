@@ -478,7 +478,7 @@ schemas and examples.
   (extract/resolve links) and the non-published spec-rule helpers live in
   `internal/okfrules`, keeping the published `okf` surface narrow.
 - `pkg/okf/native` — the sole codec: [`goldmark`](https://github.com/yuin/goldmark)
-  for markdown/link extraction and [`gopkg.in/yaml.v3`](https://gopkg.in/yaml.v3)
+  for markdown/link extraction and [`go.yaml.in/yaml/v3`](https://pkg.go.dev/go.yaml.in/yaml/v3)
   (`yaml.Node`) for order-preserving frontmatter. Unmodified frontmatter is
   re-emitted from the original source verbatim, which is how this codec stays
   lossless over the trust and Attested-Computation families it does not model

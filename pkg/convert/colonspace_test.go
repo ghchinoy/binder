@@ -270,16 +270,16 @@ func TestColonSpaceKeys(t *testing.T) {
 func TestColonSpaceNeverDerivedForCleanFile(t *testing.T) {
 	cases := []struct{ name, doc string }{
 		{
-			"duplicate keys + sequence-item block scalar",
-			"---\ntype: Note\ntitle: T\ndup: 1\ndup: 2\nsteps:\n  - |\n    Note: this is: literal text\n---\n\n# X\n",
+			"clean frontmatter + sequence-item block scalar",
+			"---\ntype: Note\ntitle: T\nsteps:\n  - |\n    Note: this is: literal text\n---\n\n# X\n",
 		},
 		{
 			"bad tag coercion + anchored block scalar",
 			"---\ntype: Note\ntitle: T\nn: !!int notanumber\nbody: &a |\n  Note: this is: literal text\n---\n\n# X\n",
 		},
 		{
-			"duplicate keys + tagged block scalar",
-			"---\ntype: Note\ntitle: T\ndup: 1\ndup: 2\nbody: !!str |\n  Note: this is: literal text\n---\n\n# X\n",
+			"clean frontmatter + tagged block scalar",
+			"---\ntype: Note\ntitle: T\nbody: !!str |\n  Note: this is: literal text\n---\n\n# X\n",
 		},
 	}
 	for _, c := range cases {

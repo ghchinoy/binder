@@ -1,5 +1,5 @@
-// Package native is binder's own OKF v0.2 codec, reproduced from the spec with
-// gopkg.in/yaml.v3 (standard YAML frontmatter) and goldmark (markdown links).
+// Package native is binder's own OKF v0.3 / v0.2 codec, reproduced from the spec
+// with go.yaml.in/yaml/v3 (standard YAML frontmatter) and goldmark (markdown links).
 // It implements okf.Codec and okfrules.LinkGraph and is the default codec, selected
 // once at the composition root (cmd/root.go) and injected as an interface.
 //
@@ -36,7 +36,7 @@ import (
 	"regexp"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 
 	"github.com/ghchinoy/binder/internal/okfrules"
 	"github.com/ghchinoy/binder/pkg/okf"
@@ -1066,10 +1066,18 @@ func parseFrontmatter(fmText string) (*okf.OrderedMap, error) {
 	return m, nil
 }
 
+// maxYAMLNestingDepth caps recursive YAML mapping/sequence/alias nesting to
+// guard against stack-overflow DoS on adversarial frontmatter.
+const maxYAMLNestingDepth = 64
+
 // parseFrontmatterNode parses a YAML frontmatter block into both its root
 // mapping *yaml.Node (order- and style-preserving, at every nesting level) and
 // an OrderedMap of plain values (for cheap top-level equality checks). It is the
 // order-preserving representation design-v2 §3.2 relies on.
+//
+// Per OKF v0.3 §4 (and upstream validate.py E007), duplicate mapping keys are
+// rejected at both the top level and nested mappings so later keys can never
+// silently shadow earlier ones (e.g. a duplicate verified: or type: entry).
 func parseFrontmatterNode(fmText string) (*yaml.Node, *okf.OrderedMap, error) {
 	m := okfrules.NewOrderedMap()
 	var doc yaml.Node
@@ -1084,12 +1092,20 @@ func parseFrontmatterNode(fmText string) (*yaml.Node, *okf.OrderedMap, error) {
 	if root.Kind != yaml.MappingNode {
 		return nil, nil, fmt.Errorf("invalid frontmatter: expected a mapping at the top level")
 	}
+	seenKeys := make(map[string]bool, len(root.Content)/2)
 	for i := 0; i+1 < len(root.Content); i += 2 {
-		val, err := nodeToValueChecked(root.Content[i+1], nil)
+		keyNode := root.Content[i]
+		key := keyNode.Value
+		if seenKeys[key] {
+			// fmText begins on line 2 of the Markdown document (immediately after ---).
+			return nil, nil, fmt.Errorf("invalid frontmatter: duplicate key %q (line %d)", key, keyNode.Line+1)
+		}
+		seenKeys[key] = true
+		val, err := nodeToValueChecked(root.Content[i+1], nil, 1)
 		if err != nil {
 			return nil, nil, fmt.Errorf("invalid frontmatter: %w", err)
 		}
-		m.Set(root.Content[i].Value, val)
+		m.Set(key, val)
 	}
 	return root, m, nil
 }
@@ -1098,38 +1114,49 @@ func parseFrontmatterNode(fmText string) (*yaml.Node, *okf.OrderedMap, error) {
 // or scalar). Timestamps are kept as their literal string so trust datetimes
 // round-trip textually and never become time.Time. A cyclic YAML alias (issue
 // #198) returns nil rather than recursing infinitely; parseFrontmatterNode uses
-// nodeToValueChecked to reject cyclic aliases at parse time.
+// nodeToValueChecked to reject cyclic aliases, duplicate keys, and excessive
+// nesting at parse time.
 func nodeToValue(n *yaml.Node) any {
-	v, _ := nodeToValueChecked(n, nil)
+	v, _ := nodeToValueChecked(n, nil, 0)
 	return v
 }
 
-// nodeToValueChecked converts a yaml.Node to a plain Go value while tracking
-// active ancestor alias targets in seen so a self-referential YAML anchor
-// (e.g. `a: &x { b: *x }`, issue #198) is rejected cleanly as a parse error
-// instead of overflowing the goroutine stack. Non-cyclic shared aliases
-// (`[*a, *a]`) remain valid because seen tracks only the active recursion stack.
-func nodeToValueChecked(n *yaml.Node, seen map[*yaml.Node]bool) (any, error) {
+// nodeToValueChecked converts a yaml.Node to a plain Go value while enforcing:
+//   - cyclic alias rejection (issue #198), tracking active ancestor alias targets
+//     in seen while keeping non-cyclic diamond aliases (`[*a, *a]`) valid;
+//   - duplicate mapping key rejection (OKF v0.3 §4 / E007);
+//   - maximum nesting depth (maxYAMLNestingDepth) to prevent stack exhaustion.
+func nodeToValueChecked(n *yaml.Node, seen map[*yaml.Node]bool, depth int) (any, error) {
+	if depth > maxYAMLNestingDepth {
+		return nil, fmt.Errorf("yaml: nesting depth exceeds maximum (%d)", maxYAMLNestingDepth)
+	}
 	switch n.Kind {
 	case yaml.DocumentNode:
 		if len(n.Content) == 0 {
 			return nil, nil
 		}
-		return nodeToValueChecked(n.Content[0], seen)
+		return nodeToValueChecked(n.Content[0], seen, depth)
 	case yaml.MappingNode:
 		out := make(map[string]any, len(n.Content)/2)
+		seenKeys := make(map[string]bool, len(n.Content)/2)
 		for i := 0; i+1 < len(n.Content); i += 2 {
-			v, err := nodeToValueChecked(n.Content[i+1], seen)
+			keyNode := n.Content[i]
+			key := keyNode.Value
+			if seenKeys[key] {
+				return nil, fmt.Errorf("duplicate key %q (line %d)", key, keyNode.Line+1)
+			}
+			seenKeys[key] = true
+			v, err := nodeToValueChecked(n.Content[i+1], seen, depth+1)
 			if err != nil {
 				return nil, err
 			}
-			out[n.Content[i].Value] = v
+			out[key] = v
 		}
 		return out, nil
 	case yaml.SequenceNode:
 		out := make([]any, 0, len(n.Content))
 		for _, c := range n.Content {
-			v, err := nodeToValueChecked(c, seen)
+			v, err := nodeToValueChecked(c, seen, depth+1)
 			if err != nil {
 				return nil, err
 			}
@@ -1145,7 +1172,7 @@ func nodeToValueChecked(n *yaml.Node, seen map[*yaml.Node]bool) (any, error) {
 				seen = make(map[*yaml.Node]bool)
 			}
 			seen[n.Alias] = true
-			v, err := nodeToValueChecked(n.Alias, seen)
+			v, err := nodeToValueChecked(n.Alias, seen, depth+1)
 			delete(seen, n.Alias)
 			return v, err
 		}
