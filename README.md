@@ -271,7 +271,7 @@ binder validate path/to/bundle --json
 
 ```json
 {
-  "binder": "binder/0.10.0",
+  "binder": "binder/0.11.0",
   "command": "validate",
   "schema": "binder.report/v1",
   "result": {

@@ -123,7 +123,7 @@ reject the flag.) Of those, **six** print the deterministic `binder.report/v1`
 envelope (`convert`, `enrich`, `validate`, `review`, `lint`, and `infer`):
 
 ```json
-{ "binder": "binder/0.10.0", "command": "convert",
+{ "binder": "binder/0.11.0", "command": "convert",
   "schema": "binder.report/v1", "result": { } }
 ```
 
