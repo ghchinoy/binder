@@ -92,7 +92,7 @@ binder convert <corpus> --dry-run --json | jq '.result.unresolved'
 ```jsonc
 {
   "root": "bundle", "num_concepts": 3, "num_reserved": 2,
-  "findings": [ { "concept_id": "x", "severity": "error",
+  "findings": [ { "concept_id": "x", "severity": "error", "code": "E003", "line": 1,
                   "message": "missing non-empty 'type' (spec §11.2)" } ],
   "reserved_structure_checked": true           // §8/§9 reserved-file structure verified (#94)
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/ghchinoy/binder/internal/linkcheck"
 	"github.com/ghchinoy/binder/internal/okfrules"
+	"github.com/ghchinoy/binder/pkg/bundle"
 	"github.com/ghchinoy/binder/pkg/okf"
 )
 
@@ -77,8 +78,11 @@ type Report struct {
 	// events predating generated.at (OKF v0.3 §5.3). Those older events stay in
 	// frontmatter as history but do not elevate the active trust tier. Omitted
 	// when empty so clean bundles serialize identically.
-	HistoricalVerified []string      `json:"historical_verified,omitempty"`
-	Concepts           []ConceptView `json:"concepts"`
+	HistoricalVerified []string `json:"historical_verified,omitempty"`
+	// SupersededChains lists resolved superseded_by replacement chains (OKF v0.3 §5.4).
+	// Omitted when empty so clean bundles serialize identically.
+	SupersededChains []bundle.SupersessionChain `json:"superseded_chains,omitempty"`
+	Concepts         []ConceptView              `json:"concepts"`
 	// RequiredTier is the minimum trust tier floor requested via --require-tier
 	// ("unverified", "machine-confirmed", or "human-reviewed"; issues #243, #247).
 	// Omitted when --require-tier is unset so default review output is unchanged.
@@ -241,6 +245,7 @@ func Review(b *okf.Bundle, today string, entrypoints []string) *Report {
 		}
 		return r.Unresolved[i].RawTarget < r.Unresolved[j].RawTarget
 	})
+	r.SupersededChains = bundle.SupersessionChains(b)
 	return r
 }
 

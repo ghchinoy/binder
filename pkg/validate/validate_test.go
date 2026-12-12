@@ -3,6 +3,7 @@ package validate_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/ghchinoy/binder/pkg/okf"
@@ -287,6 +288,106 @@ func TestReservedStructureChecked(t *testing.T) {
 		}
 		if !res.Conformant() || len(res.Advisories()) != 2 {
 			t.Errorf("broken path fields: conformant=%v advisories=%v, want conformant + 2 advisories", res.Conformant(), res.Advisories())
+		}
+	})
+
+	t.Run("structured codes & line numbers (E007, E005, W118, W108)", func(t *testing.T) {
+		dir := writeBundle(t, map[string]string{
+			"index.md": "---\nokf_version: \"0.3\"\n---\n",
+			"dup.md":   "---\ntype: Note\ntitle: A\ntitle: B\n---\n\nBody\n",
+			"log.md":   "# Log\n\n## 2026-08-01\n- First\n\n## 2026-09-01\n- Out of order\n\n## March 2026\n- Bad date\n",
+			"fn.md":    "---\ntype: Metric\n---\n\nLine 1\nLine 2 [^missing]\n",
+		})
+		res, err := validate.Bundle(dir, native.New(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		byCode := map[string]int{}
+		for _, f := range res.Findings {
+			byCode[f.Code] = f.Line
+		}
+		if byCode["E007"] != 4 {
+			t.Errorf("E007 line = %d, want 4; findings = %+v", byCode["E007"], res.Findings)
+		}
+		if byCode["W118"] != 6 {
+			t.Errorf("W118 line = %d, want 6; findings = %+v", byCode["W118"], res.Findings)
+		}
+		if byCode["E005"] != 9 {
+			t.Errorf("E005 line = %d, want 9; findings = %+v", byCode["E005"], res.Findings)
+		}
+		if byCode["W108"] != 6 {
+			t.Errorf("W108 line = %d, want 6; findings = %+v", byCode["W108"], res.Findings)
+		}
+	})
+
+	t.Run("external computation file checks (§10.3, W116/W112)", func(t *testing.T) {
+		// Valid external computation file inside bundle -> 0 advisories.
+		okDir := writeBundle(t, map[string]string{
+			"index.md":            "---\nokf_version: \"0.3\"\n---\n",
+			"queries/rev.sql":     "SELECT 1;\n",
+			"skills/run.md":       "---\ntype: Skill\n---\nRun\n",
+			"attesters/check.py":  "# attester\n",
+			"computations/rev.md": "---\ntype: Attested Computation\nruntime: bigquery\ncomputation: /queries/rev.sql\nexecutor:\n  resource: /skills/run.md\n  receipt: [job_id]\nattester:\n  resource: /attesters/check.py\n---\n# Revenue\n",
+		})
+		res, err := validate.Bundle(okDir, native.New(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res.Conformant() || len(res.Advisories()) != 0 {
+			t.Errorf("valid external computation file produced findings: %+v", res.Findings)
+		}
+
+		// Directory path, remote URL, and missing file must all emit W116 advisories.
+		badDir := writeBundle(t, map[string]string{
+			"index.md":            "---\nokf_version: \"0.3\"\n---\n",
+			"queries/placeholder": "x\n",
+			"skills/run.md":       "---\ntype: Skill\n---\nRun\n",
+			"attesters/check.py":  "# attester\n",
+			"comp-dir.md":         "---\ntype: Attested Computation\nruntime: bigquery\ncomputation: /queries\nexecutor:\n  resource: /skills/run.md\n  receipt: [job_id]\nattester:\n  resource: /attesters/check.py\n---\n# Dir\n",
+			"comp-url.md":         "---\ntype: Attested Computation\nruntime: bigquery\ncomputation: https://example.com/rev.sql\nexecutor:\n  resource: /skills/run.md\n  receipt: [job_id]\nattester:\n  resource: /attesters/check.py\n---\n# URL\n",
+		})
+		res, err = validate.Bundle(badDir, native.New(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		w116 := 0
+		for _, f := range res.Advisories() {
+			if f.Code == "W116" {
+				w116++
+			}
+		}
+		if !res.Conformant() || w116 != 2 {
+			t.Errorf("external computation dir/URL: conformant=%v W116=%d findings=%+v, want conformant + 2 W116", res.Conformant(), w116, res.Findings)
+		}
+	})
+
+	t.Run("superseded_by cycles and chained deprecations (§5.4, W123)", func(t *testing.T) {
+		dir := writeBundle(t, map[string]string{
+			"index.md": "---\nokf_version: \"0.3\"\n---\n",
+			"v1.md":    "---\ntype: Metric\nstatus: deprecated\nsuperseded_by: /v2.md\n---\n# v1\n",
+			"v2.md":    "---\ntype: Metric\nstatus: deprecated\nsuperseded_by: /v3.md\n---\n# v2\n",
+			"v3.md":    "---\ntype: Metric\nstatus: stable\n---\n# v3\n",
+			"a.md":     "---\ntype: Metric\nstatus: deprecated\nsuperseded_by: /b.md\n---\n# a\n",
+			"b.md":     "---\ntype: Metric\nstatus: deprecated\nsuperseded_by: /a.md\n---\n# b\n",
+		})
+		res, err := validate.Bundle(dir, native.New(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res.Conformant() {
+			t.Fatalf("superseded_by cycles/chains must be advisories, got errors: %+v", res.Errors())
+		}
+		var hasChain, hasCycle bool
+		for _, f := range res.Advisories() {
+			if f.Code == "W123" && f.ConceptID == "v1" && strings.Contains(f.Message, "v3") {
+				hasChain = true
+			}
+			if f.Code == "W123" && (f.ConceptID == "a" || f.ConceptID == "b") && strings.Contains(f.Message, "cycle") {
+				hasCycle = true
+			}
+		}
+		if !hasChain || !hasCycle {
+			t.Errorf("expected W123 chain and cycle advisories; got %+v", res.Advisories())
 		}
 	})
 }

@@ -45,7 +45,14 @@ const (
 type Finding struct {
 	ConceptID string   `json:"concept_id"`
 	Severity  Severity `json:"severity"`
-	Message   string   `json:"message"`
+	// Code is a structured upstream-aligned OKF finding code (e.g. E002–E007,
+	// W101–W124, I205; matching open-knowledge-format okf-generate validate.py).
+	Code string `json:"code,omitempty"`
+	// Line is the 1-based line number in the file where the finding occurs
+	// (1 for frontmatter-level findings; exact line for body footnotes,
+	// duplicate YAML keys, and log.md date headings).
+	Line    int    `json:"line,omitempty"`
+	Message string `json:"message"`
 }
 
 func (f Finding) String() string {
@@ -53,7 +60,14 @@ func (f Finding) String() string {
 	if id == "" {
 		id = "<bundle>"
 	}
-	return fmt.Sprintf("[%s] %s: %s", f.Severity, id, f.Message)
+	loc := id
+	if f.Line > 0 {
+		loc = fmt.Sprintf("%s:%d", id, f.Line)
+	}
+	if f.Code != "" {
+		return fmt.Sprintf("[%s %s] %s: %s", f.Severity, f.Code, loc, f.Message)
+	}
+	return fmt.Sprintf("[%s] %s: %s", f.Severity, loc, f.Message)
 }
 
 // AttestedComputationType is the concept type carrying a sanctioned computation (spec §10).
@@ -292,19 +306,25 @@ func IsStale(c *okf.Concept, today string) bool {
 // advisory over already-present values; a missing family is silent.
 func ValidateTrust(c *okf.Concept, v okf.SpecVersion) []Finding {
 	var out []Finding
-	add := func(msg string) {
-		out = append(out, Finding{ConceptID: c.ID, Severity: SeverityAdvisory, Message: msg})
+	add := func(code string, line int, msg string) {
+		out = append(out, Finding{
+			ConceptID: c.ID,
+			Severity:  SeverityAdvisory,
+			Code:      code,
+			Line:      line,
+			Message:   msg,
+		})
 	}
 
 	// generated: by REQUIRED (§5.2); by is an actor (§7); at is an RFC 3339 timestamp (§5).
 	if c.Trust.Generated != nil {
 		if c.Trust.Generated.By == "" {
-			add("generated is present but generated.by is empty (spec §5.2 requires by)")
+			add("W102", 1, "generated is present but generated.by is empty (spec §5.2 requires by)")
 		} else if !okf.IsValidActor(c.Trust.Generated.By) {
-			add(fmt.Sprintf("generated.by %q does not follow the actor convention (spec §7)", c.Trust.Generated.By))
+			add("W103", 1, fmt.Sprintf("generated.by %q does not follow the actor convention (spec §7)", c.Trust.Generated.By))
 		}
 		if c.Trust.Generated.At != "" && !isValidISODateTime(c.Trust.Generated.At) {
-			add(fmt.Sprintf("generated.at %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5)", c.Trust.Generated.At))
+			add("W101", 1, fmt.Sprintf("generated.at %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5)", c.Trust.Generated.At))
 		}
 	}
 
@@ -312,54 +332,54 @@ func ValidateTrust(c *okf.Concept, v okf.SpecVersion) []Finding {
 	for i, ver := range c.Trust.Verified {
 		switch {
 		case ver.By == "":
-			add(fmt.Sprintf("verified[%d] is missing 'by' (spec §5.2)", i))
+			add("W104", 1, fmt.Sprintf("verified[%d] is missing 'by' (spec §5.2)", i))
 		case !okf.IsValidActor(ver.By):
-			add(fmt.Sprintf("verified[%d].by %q does not follow the actor convention (spec §7)", i, ver.By))
+			add("W103", 1, fmt.Sprintf("verified[%d].by %q does not follow the actor convention (spec §7)", i, ver.By))
 		}
 		switch {
 		case ver.At == "":
-			add(fmt.Sprintf("verified[%d] is missing 'at' (spec §5.2)", i))
+			add("W104", 1, fmt.Sprintf("verified[%d] is missing 'at' (spec §5.2)", i))
 		case !isValidISODateTime(ver.At):
-			add(fmt.Sprintf("verified[%d].at %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5)", i, ver.At))
+			add("W101", 1, fmt.Sprintf("verified[%d].at %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5)", i, ver.At))
 		}
 	}
 
 	// status: enum draft|stable|deprecated, absent ⇒ stable (§5.4).
 	if s := c.Trust.Status; s != "" && s != "draft" && s != "stable" && s != "deprecated" {
-		add(fmt.Sprintf("status %q is not one of draft|stable|deprecated (spec §5.4)", s))
+		add("W105", 1, fmt.Sprintf("status %q is not one of draft|stable|deprecated (spec §5.4)", s))
 	}
 
 	// superseded_by: meaningful only with status: deprecated (§5.4).
 	if c.Trust.SupersededBy != "" && c.Trust.Status != "deprecated" {
-		add("superseded_by is set on a concept whose status is not 'deprecated' (spec §5.4)")
+		add("W123", 1, "superseded_by is set on a concept whose status is not 'deprecated' (spec §5.4)")
 	}
 
 	// stale_after: RFC 3339 date-time or full-date YYYY-MM-DD (§5/§5.5).
 	if sa := c.Trust.StaleAfter; sa != "" && !isValidISODateTime(sa) {
-		add(fmt.Sprintf("stale_after %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5.5)", sa))
+		add("W101", 1, fmt.Sprintf("stale_after %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5.5)", sa))
 	}
 
 	// sources[]: resource REQUIRED within an entry (§5.1); author is an actor;
 	// last_modified is an RFC 3339 date-time or YYYY-MM-DD date.
 	for i, s := range c.Trust.Sources {
 		if s.Resource == "" {
-			add(fmt.Sprintf("sources[%d] is missing required 'resource' (spec §5.1)", i))
+			add("W106", 1, fmt.Sprintf("sources[%d] is missing required 'resource' (spec §5.1)", i))
 		}
 		if s.Author != "" && !okf.IsValidActor(s.Author) {
-			add(fmt.Sprintf("sources[%d].author %q does not follow the actor convention (spec §7)", i, s.Author))
+			add("W103", 1, fmt.Sprintf("sources[%d].author %q does not follow the actor convention (spec §7)", i, s.Author))
 		}
 		if s.LastModified != "" && !isValidISODateTime(s.LastModified) {
-			add(fmt.Sprintf("sources[%d].last_modified %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5.1)", i, s.LastModified))
+			add("W101", 1, fmt.Sprintf("sources[%d].last_modified %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5.1)", i, s.LastModified))
 		}
 	}
 
 	// usage_window: a { from, to } RFC 3339 datetime or date range (§5.1).
 	if w := c.Trust.UsageWindow; w != nil {
 		if w.From != "" && !isValidISODateTime(w.From) {
-			add(fmt.Sprintf("usage_window.from %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5.1)", w.From))
+			add("W101", 1, fmt.Sprintf("usage_window.from %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5.1)", w.From))
 		}
 		if w.To != "" && !isValidISODateTime(w.To) {
-			add(fmt.Sprintf("usage_window.to %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5.1)", w.To))
+			add("W101", 1, fmt.Sprintf("usage_window.to %q is not an RFC 3339 timestamp or YYYY-MM-DD date (spec §5.1)", w.To))
 		}
 	}
 
@@ -381,7 +401,24 @@ var (
 	inlineCodeRE    = regexp.MustCompile("`[^`]*`")
 )
 
-func validateFootnotes(c *okf.Concept, add func(string)) {
+// bodyStartLine estimates the 1-based Markdown line number where c.Body starts
+// based on OriginalFrontmatter (opening "---" + frontmatter lines + closing "---").
+func bodyStartLine(c *okf.Concept) int {
+	if len(c.OriginalFrontmatter) == 0 {
+		return 1
+	}
+	fm := strings.ReplaceAll(string(c.OriginalFrontmatter), "\r\n", "\n")
+	// Opening "---\n" (1) + lines in OriginalFrontmatter + closing "---\n" (1).
+	// OriginalFrontmatter normally ends with '\n', so Count("\n") equals the
+	// number of YAML lines; if not, add 1.
+	n := strings.Count(fm, "\n")
+	if !strings.HasSuffix(fm, "\n") {
+		n++
+	}
+	return 2 + n + 1
+}
+
+func validateFootnotes(c *okf.Concept, add func(string, int, string)) {
 	if strings.TrimSpace(c.Body) == "" {
 		return
 	}
@@ -392,11 +429,12 @@ func validateFootnotes(c *okf.Concept, add func(string)) {
 		}
 	}
 	reported := map[string]bool{}
+	startLine := bodyStartLine(c)
 	lines := strings.Split(strings.ReplaceAll(c.Body, "\r\n", "\n"), "\n")
 	inFence := false
 	fenceChar := byte(0)
 	fenceLen := 0
-	for _, line := range lines {
+	for idx, line := range lines {
 		trimmed := strings.TrimLeft(line, " \t")
 		if len(trimmed) >= 3 && (trimmed[0] == '`' || trimmed[0] == '~') {
 			ch := trimmed[0]
@@ -423,37 +461,37 @@ func validateFootnotes(c *okf.Concept, add func(string)) {
 			label := m[1]
 			if !sourceIDs[label] && !reported[label] {
 				reported[label] = true
-				add(fmt.Sprintf("footnote [^%s] has no sources entry with that id (spec §5.1)", label))
+				add("W108", startLine+idx, fmt.Sprintf("footnote [^%s] has no sources entry with that id (spec §5.1)", label))
 			}
 		}
 	}
 }
 
-func validateAttestedComputation(c *okf.Concept, add func(string)) {
+func validateAttestedComputation(c *okf.Concept, add func(string, int, string)) {
 	fm := c.Frontmatter
 	if strings.TrimSpace(asString(mapGet(fm, "runtime"))) == "" {
-		add("Attested Computation is missing required 'runtime' (spec §10.2)")
+		add("W111", 1, "Attested Computation is missing required 'runtime' (spec §10.2)")
 	}
 	if rawAtt, ok := fmGet(fm, "attester"); ok && rawAtt != nil {
 		att := asStringMap(rawAtt)
 		if att == nil {
-			add("Attested Computation 'attester' must be a mapping with 'resource' (spec §10.2)")
+			add("W114", 1, "Attested Computation 'attester' must be a mapping with 'resource' (spec §10.2)")
 		} else if strings.TrimSpace(asString(att["resource"])) == "" {
-			add("Attested Computation 'attester' is missing 'resource' (spec §10.2)")
+			add("W114", 1, "Attested Computation 'attester' is missing 'resource' (spec §10.2)")
 		}
 	} else {
-		add("Attested Computation is missing 'attester' and cannot be shown as attested (spec §10.2)")
+		add("I205", 1, "Attested Computation is missing 'attester' and cannot be shown as attested (spec §10.2)")
 	}
 	if rawExec, ok := fmGet(fm, "executor"); ok && rawExec != nil {
 		exec := asStringMap(rawExec)
 		if exec == nil {
-			add("Attested Computation 'executor' must be a mapping with 'resource' (spec §10.2)")
+			add("W114", 1, "Attested Computation 'executor' must be a mapping with 'resource' (spec §10.2)")
 		} else {
 			if strings.TrimSpace(asString(exec["resource"])) == "" {
-				add("Attested Computation 'executor' is missing 'resource' (spec §10.2)")
+				add("W114", 1, "Attested Computation 'executor' is missing 'resource' (spec §10.2)")
 			}
 			if _, ok := exec["receipt"].([]any); !ok {
-				add("Attested Computation 'executor.receipt' must be a list of fields returned by a run (spec §10.2)")
+				add("W114", 1, "Attested Computation 'executor.receipt' must be a list of fields returned by a run (spec §10.2)")
 			}
 		}
 	}
@@ -463,14 +501,14 @@ func validateAttestedComputation(c *okf.Concept, add func(string)) {
 			for i, item := range pt {
 				m := asStringMap(item)
 				if m == nil {
-					add(fmt.Sprintf("parameters[%d] must be a { name, type } mapping (spec §10.2)", i))
+					add("W113", 1, fmt.Sprintf("parameters[%d] must be a { name, type } mapping (spec §10.2)", i))
 					continue
 				}
 				if strings.TrimSpace(asString(m["name"])) == "" {
-					add(fmt.Sprintf("parameters[%d] is missing required 'name' (spec §10.2)", i))
+					add("W113", 1, fmt.Sprintf("parameters[%d] is missing required 'name' (spec §10.2)", i))
 				}
 				if strings.TrimSpace(asString(m["type"])) == "" {
-					add(fmt.Sprintf("parameters[%d] is missing required 'type' (spec §10.2)", i))
+					add("W113", 1, fmt.Sprintf("parameters[%d] is missing required 'type' (spec §10.2)", i))
 				}
 			}
 		case map[string]any:
@@ -478,16 +516,21 @@ func validateAttestedComputation(c *okf.Concept, add func(string)) {
 			// { name, type } parameter definition; a map of paramName -> defaultValue
 			// is the malformed shape caught in okf-bundles.
 			if strings.TrimSpace(asString(pt["name"])) == "" || strings.TrimSpace(asString(pt["type"])) == "" {
-				add("parameters must be a list of { name, type, required? } mappings, not a key-value map (spec §10.2)")
+				add("W113", 1, "parameters must be a list of { name, type, required? } mappings, not a key-value map (spec §10.2)")
 			}
 		default:
-			add("parameters must be a list of { name, type, required? } mappings (spec §10.2)")
+			add("W113", 1, "parameters must be a list of { name, type, required? } mappings (spec §10.2)")
 		}
 	}
 	// Spec §10.3: if computation path is absent, body must contain a fenced code
-	// block under a heading named "Computation".
-	if strings.TrimSpace(asString(mapGet(fm, "computation"))) == "" && !HasFencedComputationBlock(c.Body) {
-		add("Attested Computation has no 'computation' path and no fenced code block under a '# Computation' heading (spec §10.3)")
+	// block under a heading named "Computation". When computation path is set,
+	// do not also include a competing fenced block under # Computation (W112).
+	hasCompPath := strings.TrimSpace(asString(mapGet(fm, "computation"))) != ""
+	hasCompBlock := HasFencedComputationBlock(c.Body)
+	if !hasCompPath && !hasCompBlock {
+		add("W112", 1, "Attested Computation has no 'computation' path and no fenced code block under a '# Computation' heading (spec §10.3)")
+	} else if hasCompPath && hasCompBlock {
+		add("W112", 1, "Attested Computation specifies both 'computation' path and an inline '# Computation' fenced block (spec §10.3)")
 	}
 }
 
