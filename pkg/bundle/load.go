@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"os"
 	"path"
-	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -40,7 +39,13 @@ func Load(root string, codec okf.Codec) (*okf.Bundle, error) {
 		return nil, &os.PathError{Op: "load", Path: root, Err: os.ErrInvalid}
 	}
 
-	rels, err := okfrules.WalkMarkdownFiles(root)
+	bundleRoot, err := os.OpenRoot(root)
+	if err != nil {
+		return nil, err
+	}
+	defer bundleRoot.Close()
+
+	rels, _, err := okfrules.WalkMarkdownFilesInRoot(bundleRoot)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +57,7 @@ func Load(root string, codec okf.Codec) (*okf.Bundle, error) {
 	// okf_version before applying version-aware §3.2 / §12.1 rules.
 	for _, rel := range rels {
 		if rel == "index.md" {
-			loadRootIndexMetadata(codec, filepath.Join(root, "index.md"), b)
+			loadRootIndexMetadata(bundleRoot, codec, b)
 			break
 		}
 	}
@@ -64,7 +69,7 @@ func Load(root string, codec okf.Codec) (*okf.Bundle, error) {
 		if codec.IsReservedFile(rel) {
 			continue
 		}
-		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		raw, err := bundleRoot.ReadFile(rel)
 		if err != nil {
 			return nil, err
 		}
@@ -139,8 +144,8 @@ func recoveredConcept(codec okf.Codec, rel string, raw []byte) *okf.Concept {
 // (spec §8.1, §12). A version is adopted ONLY from a frontmatter block that
 // actually parses as YAML (#163); unparseable frontmatter is disclosed via
 // Bundle.RootVersionUnparsed.
-func loadRootIndexMetadata(codec okf.Codec, p string, b *okf.Bundle) {
-	raw, err := os.ReadFile(p)
+func loadRootIndexMetadata(bundleRoot *os.Root, codec okf.Codec, b *okf.Bundle) {
+	raw, err := bundleRoot.ReadFile("index.md")
 	if err != nil {
 		return
 	}

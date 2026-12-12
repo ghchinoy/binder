@@ -3,7 +3,7 @@ package okfrules
 import (
 	"io/fs"
 	"os"
-	"path/filepath"
+	"path"
 	"sort"
 	"strings"
 )
@@ -12,7 +12,7 @@ import (
 // to root) of every .md file discovered, sorted lexically for determinism.
 // Hidden dot-directories and dot-files (e.g. .git, .github, .claude, .obsidian,
 // .hidden.md; OKF v0.3 §3.2 rule 4, issue #252) and symlinks resolving outside
-// root (OKF v0.3 §3.2 rule 5, §6) are skipped.
+// root (OKF v0.3 §3.2 rule 5, §6) are skipped using descriptor-confined os.Root.
 func WalkMarkdownFiles(root string) ([]string, error) {
 	files, _, err := WalkMarkdownFilesChecked(root)
 	return files, err
@@ -22,48 +22,49 @@ func WalkMarkdownFiles(root string) ([]string, error) {
 // bundle-relative symlink paths that were skipped because they resolved outside
 // root (or could not be resolved), allowing validators to emit advisories.
 func WalkMarkdownFilesChecked(root string) (files []string, skippedSymlinks []string, err error) {
-	absRoot, err := filepath.Abs(root)
+	r, err := os.OpenRoot(root)
 	if err != nil {
 		return nil, nil, err
 	}
-	if evalRoot, serr := filepath.EvalSymlinks(absRoot); serr == nil {
-		absRoot = evalRoot
-	}
+	defer r.Close()
+	return WalkMarkdownFilesInRoot(r)
+}
 
-	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, werr error) error {
+// WalkMarkdownFilesInRoot walks an already-opened descriptor-confined *os.Root
+// and returns the sorted slash-separated bundle-relative paths of all .md files
+// plus any skipped symlinks that escaped or could not resolve inside r.
+func WalkMarkdownFilesInRoot(r *os.Root) (files []string, skippedSymlinks []string, err error) {
+	err = fs.WalkDir(r.FS(), ".", func(p string, d fs.DirEntry, werr error) error {
 		if werr != nil {
 			return werr
 		}
 		// Spec §3.2 rule 4: files and directories starting with '.' are not part of the bundle.
-		if p != root && strings.HasPrefix(d.Name(), ".") {
+		if p != "." && strings.HasPrefix(d.Name(), ".") {
 			if d.IsDir() {
-				return filepath.SkipDir
+				return fs.SkipDir
 			}
 			return nil
 		}
 		// Spec §3.2 rule 5 & §6: do not follow symlinks escaping the bundle root.
-		if d.Type()&os.ModeSymlink != 0 {
-			rel, rerr := filepath.Rel(root, p)
-			if rerr != nil {
-				rel = p
-			}
-			target, serr := filepath.EvalSymlinks(p)
-			if serr != nil || !isWithinRoot(absRoot, target) {
-				skippedSymlinks = append(skippedSymlinks, filepath.ToSlash(rel))
+		// r.Stat enforces kernel/fd confinement via os.Root, rejecting any target
+		// that escapes the root directory or is dangling.
+		if d.Type()&fs.ModeSymlink != 0 {
+			info, serr := r.Stat(p)
+			if serr != nil {
+				skippedSymlinks = append(skippedSymlinks, p)
 				if d.IsDir() {
-					return filepath.SkipDir
+					return fs.SkipDir
 				}
 				return nil
 			}
+			if info.IsDir() {
+				return nil
+			}
 		}
-		if d.IsDir() || !strings.EqualFold(filepath.Ext(d.Name()), ".md") {
+		if d.IsDir() || !strings.EqualFold(path.Ext(d.Name()), ".md") {
 			return nil
 		}
-		rel, err := filepath.Rel(root, p)
-		if err != nil {
-			return err
-		}
-		files = append(files, filepath.ToSlash(rel))
+		files = append(files, p)
 		return nil
 	})
 	if err != nil {
@@ -72,12 +73,4 @@ func WalkMarkdownFilesChecked(root string) (files []string, skippedSymlinks []st
 	sort.Strings(files)
 	sort.Strings(skippedSymlinks)
 	return files, skippedSymlinks, nil
-}
-
-func isWithinRoot(absRoot, target string) bool {
-	rel, err := filepath.Rel(absRoot, target)
-	if err != nil {
-		return false
-	}
-	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
