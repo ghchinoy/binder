@@ -19,9 +19,11 @@ type SupersessionChain struct {
 }
 
 // ResolveSupersession walks superseded_by links starting from startID in b
-// until reaching a non-superseded terminal concept, a missing target (Broken),
-// or a cycle (Cycle, including self-supersession). Returns ok=false when
-// startID is not in b or does not declare superseded_by.
+// until reaching a non-deprecated or non-superseded terminal concept, a missing
+// target (Broken), or a cycle (Cycle, including self-supersession). Per OKF
+// v0.3 §5.4, superseded_by is active only on concepts with status: deprecated.
+// Returns ok=false when startID is not in b, is not deprecated, or does not
+// declare superseded_by.
 func ResolveSupersession(b *okf.Bundle, startID string) (SupersessionChain, bool) {
 	if b == nil {
 		return SupersessionChain{}, false
@@ -29,14 +31,15 @@ func ResolveSupersession(b *okf.Bundle, startID string) (SupersessionChain, bool
 	allowV02Fallback := !b.VersionDeclared || okfrules.CompareSpecVersion(b.OKFVersion, okfrules.SpecV02) <= 0
 	byID, knownIDs := indexConcepts(b.Concepts)
 	c, ok := byID[startID]
-	if !ok || strings.TrimSpace(c.Trust.SupersededBy) == "" {
+	if !ok || !isDeprecatedSuperseded(c) {
 		return SupersessionChain{}, false
 	}
 	return walkSupersession(c, byID, knownIDs, allowV02Fallback), true
 }
 
-// SupersessionChains returns the resolved SupersessionChain for every concept
-// in b that declares a non-empty superseded_by field, sorted by Start ID.
+// SupersessionChains returns the resolved SupersessionChain for every
+// deprecated concept in b that declares a non-empty superseded_by field,
+// sorted by Start ID (OKF v0.3 §5.4).
 func SupersessionChains(b *okf.Bundle) []SupersessionChain {
 	if b == nil {
 		return nil
@@ -46,12 +49,13 @@ func SupersessionChains(b *okf.Bundle) []SupersessionChain {
 }
 
 // SupersessionChainsFromConcepts computes resolved SupersessionChain entries
-// over an already-parsed concept slice without re-reading disk.
+// over an already-parsed concept slice without re-reading disk. Only concepts
+// with status: deprecated and non-empty superseded_by start a chain (§5.4).
 func SupersessionChainsFromConcepts(concepts []*okf.Concept, allowV02Fallback bool) []SupersessionChain {
 	byID, knownIDs := indexConcepts(concepts)
 	var starts []*okf.Concept
 	for _, c := range concepts {
-		if strings.TrimSpace(c.Trust.SupersededBy) != "" {
+		if isDeprecatedSuperseded(c) {
 			starts = append(starts, c)
 		}
 	}
@@ -64,6 +68,13 @@ func SupersessionChainsFromConcepts(concepts []*okf.Concept, allowV02Fallback bo
 		out = append(out, walkSupersession(c, byID, knownIDs, allowV02Fallback))
 	}
 	return out
+}
+
+func isDeprecatedSuperseded(c *okf.Concept) bool {
+	if c == nil {
+		return false
+	}
+	return strings.TrimSpace(c.Trust.Status) == "deprecated" && strings.TrimSpace(c.Trust.SupersededBy) != ""
 }
 
 func indexConcepts(concepts []*okf.Concept) (map[string]*okf.Concept, map[string]bool) {
@@ -87,13 +98,13 @@ func walkSupersession(start *okf.Concept, byID map[string]*okf.Concept, knownIDs
 	visited := map[string]bool{start.ID: true}
 	cur := start
 	for {
-		raw := strings.TrimSpace(cur.Trust.SupersededBy)
-		if raw == "" {
+		if !isDeprecatedSuperseded(cur) {
 			if len(res.Chain) > 0 {
 				res.Terminal = cur.ID
 			}
 			return res
 		}
+		raw := strings.TrimSpace(cur.Trust.SupersededBy)
 		// External URI targets cannot be walked inside the bundle; stop cleanly.
 		if pathSchemeRE.MatchString(raw) {
 			res.Chain = append(res.Chain, raw)

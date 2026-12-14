@@ -34,6 +34,7 @@ import (
 	"path"
 	"reflect"
 	"regexp"
+	"sort"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -788,10 +789,11 @@ func spliceBlockMapToSeq(key string, valNode *yaml.Node, desired any, lines []st
 // freshly added/changed items take this path, so their exact style need not be
 // byte-faithful — the pre-existing siblings are what must be preserved.
 func encodeSeqItem(v any, indent string) ([]byte, error) {
-	node := &yaml.Node{}
-	if err := node.Encode([]any{v}); err != nil {
+	itemNode, err := encodeValueToNode(v)
+	if err != nil {
 		return nil, err
 	}
+	node := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Content: []*yaml.Node{itemNode}}
 	raw, err := encodeNode(node)
 	if err != nil {
 		return nil, err
@@ -873,8 +875,8 @@ func blockScalarEndLine(startIdx int, lines []string) int {
 func encodeOrderedMapPair(key string, v any) ([]byte, error) {
 	root := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 	keyNode := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key}
-	valNode := &yaml.Node{}
-	if err := valNode.Encode(v); err != nil {
+	valNode, err := encodeValueToNode(v)
+	if err != nil {
 		return nil, fmt.Errorf("encode frontmatter key %q: %w", key, err)
 	}
 	root.Content = append(root.Content, keyNode, valNode)
@@ -1068,7 +1070,12 @@ func parseFrontmatter(fmText string) (*okf.OrderedMap, error) {
 
 // maxYAMLNestingDepth caps recursive YAML mapping/sequence/alias nesting to
 // guard against stack-overflow DoS on adversarial frontmatter.
-const maxYAMLNestingDepth = 64
+// maxYAMLExpandedNodes caps total expanded nodes across aliases to guard
+// against non-cyclic exponential alias amplification ("billion laughs").
+const (
+	maxYAMLNestingDepth  = 64
+	maxYAMLExpandedNodes = 65536
+)
 
 // parseFrontmatterNode parses a YAML frontmatter block into both its root
 // mapping *yaml.Node (order- and style-preserving, at every nesting level) and
@@ -1093,15 +1100,23 @@ func parseFrontmatterNode(fmText string) (*yaml.Node, *okf.OrderedMap, error) {
 		return nil, nil, fmt.Errorf("invalid frontmatter: expected a mapping at the top level")
 	}
 	seenKeys := make(map[string]bool, len(root.Content)/2)
+	var expanded int
 	for i := 0; i+1 < len(root.Content); i += 2 {
+		expanded++
+		if expanded > maxYAMLExpandedNodes {
+			return nil, nil, fmt.Errorf("invalid frontmatter: yaml: expanded node count exceeds maximum (%d)", maxYAMLExpandedNodes)
+		}
 		keyNode := root.Content[i]
-		key := keyNode.Value
+		key, err := extractScalarKey(keyNode, 1)
+		if err != nil {
+			return nil, nil, fmt.Errorf("invalid frontmatter: %w", err)
+		}
 		if seenKeys[key] {
 			// fmText begins on line 2 of the Markdown document (immediately after ---).
 			return nil, nil, fmt.Errorf("invalid frontmatter: duplicate key %q (line %d)", key, keyNode.Line+1)
 		}
 		seenKeys[key] = true
-		val, err := nodeToValueChecked(root.Content[i+1], nil, 1)
+		val, err := nodeToValueChecked(root.Content[i+1], nil, 1, &expanded)
 		if err != nil {
 			return nil, nil, fmt.Errorf("invalid frontmatter: %w", err)
 		}
@@ -1110,14 +1125,44 @@ func parseFrontmatterNode(fmText string) (*yaml.Node, *okf.OrderedMap, error) {
 	return root, m, nil
 }
 
+// extractScalarKey resolves a YAML mapping key node (following scalar aliases)
+// and rejects non-scalar keys, which cannot be represented cleanly in OKF
+// frontmatter maps and would otherwise collide on "".
+func extractScalarKey(keyNode *yaml.Node, depth int) (string, error) {
+	cur := keyNode
+	var keySeen map[*yaml.Node]bool
+	for cur != nil && cur.Kind == yaml.AliasNode {
+		if cur.Alias == nil {
+			return "", fmt.Errorf("yaml: unresolved alias mapping key (line %d)", keyNode.Line+1)
+		}
+		if keySeen[cur.Alias] {
+			return "", fmt.Errorf("yaml: anchor %q value contains itself", cur.Value)
+		}
+		depth++
+		if depth > maxYAMLNestingDepth {
+			return "", fmt.Errorf("yaml: nesting depth exceeds maximum (%d)", maxYAMLNestingDepth)
+		}
+		if keySeen == nil {
+			keySeen = make(map[*yaml.Node]bool)
+		}
+		keySeen[cur.Alias] = true
+		cur = cur.Alias
+	}
+	if cur == nil || cur.Kind != yaml.ScalarNode {
+		return "", fmt.Errorf("yaml: non-scalar mapping key (line %d)", keyNode.Line+1)
+	}
+	return cur.Value, nil
+}
+
 // nodeToValue converts a yaml.Node to a plain Go value (map[string]any, []any,
 // or scalar). Timestamps are kept as their literal string so trust datetimes
 // round-trip textually and never become time.Time. A cyclic YAML alias (issue
 // #198) returns nil rather than recursing infinitely; parseFrontmatterNode uses
-// nodeToValueChecked to reject cyclic aliases, duplicate keys, and excessive
-// nesting at parse time.
+// nodeToValueChecked to reject cyclic aliases, duplicate keys, excessive
+// nesting, and alias amplification at parse time.
 func nodeToValue(n *yaml.Node) any {
-	v, _ := nodeToValueChecked(n, nil, 0)
+	var expanded int
+	v, _ := nodeToValueChecked(n, nil, 0, &expanded)
 	return v
 }
 
@@ -1125,28 +1170,39 @@ func nodeToValue(n *yaml.Node) any {
 //   - cyclic alias rejection (issue #198), tracking active ancestor alias targets
 //     in seen while keeping non-cyclic diamond aliases (`[*a, *a]`) valid;
 //   - duplicate mapping key rejection (OKF v0.3 §4 / E007);
-//   - maximum nesting depth (maxYAMLNestingDepth) to prevent stack exhaustion.
-func nodeToValueChecked(n *yaml.Node, seen map[*yaml.Node]bool, depth int) (any, error) {
+//   - non-scalar mapping key rejection;
+//   - maximum nesting depth (maxYAMLNestingDepth) to prevent stack exhaustion;
+//   - maximum expanded node budget (maxYAMLExpandedNodes) to prevent alias bombs.
+func nodeToValueChecked(n *yaml.Node, seen map[*yaml.Node]bool, depth int, expanded *int) (any, error) {
 	if depth > maxYAMLNestingDepth {
 		return nil, fmt.Errorf("yaml: nesting depth exceeds maximum (%d)", maxYAMLNestingDepth)
+	}
+	if expanded != nil {
+		*expanded++
+		if *expanded > maxYAMLExpandedNodes {
+			return nil, fmt.Errorf("yaml: expanded node count exceeds maximum (%d)", maxYAMLExpandedNodes)
+		}
 	}
 	switch n.Kind {
 	case yaml.DocumentNode:
 		if len(n.Content) == 0 {
 			return nil, nil
 		}
-		return nodeToValueChecked(n.Content[0], seen, depth)
+		return nodeToValueChecked(n.Content[0], seen, depth, expanded)
 	case yaml.MappingNode:
 		out := make(map[string]any, len(n.Content)/2)
 		seenKeys := make(map[string]bool, len(n.Content)/2)
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			keyNode := n.Content[i]
-			key := keyNode.Value
+			key, err := extractScalarKey(keyNode, depth+1)
+			if err != nil {
+				return nil, err
+			}
 			if seenKeys[key] {
 				return nil, fmt.Errorf("duplicate key %q (line %d)", key, keyNode.Line+1)
 			}
 			seenKeys[key] = true
-			v, err := nodeToValueChecked(n.Content[i+1], seen, depth+1)
+			v, err := nodeToValueChecked(n.Content[i+1], seen, depth+1, expanded)
 			if err != nil {
 				return nil, err
 			}
@@ -1156,7 +1212,7 @@ func nodeToValueChecked(n *yaml.Node, seen map[*yaml.Node]bool, depth int) (any,
 	case yaml.SequenceNode:
 		out := make([]any, 0, len(n.Content))
 		for _, c := range n.Content {
-			v, err := nodeToValueChecked(c, seen, depth+1)
+			v, err := nodeToValueChecked(c, seen, depth+1, expanded)
 			if err != nil {
 				return nil, err
 			}
@@ -1172,7 +1228,7 @@ func nodeToValueChecked(n *yaml.Node, seen map[*yaml.Node]bool, depth int) (any,
 				seen = make(map[*yaml.Node]bool)
 			}
 			seen[n.Alias] = true
-			v, err := nodeToValueChecked(n.Alias, seen, depth+1)
+			v, err := nodeToValueChecked(n.Alias, seen, depth+1, expanded)
 			delete(seen, n.Alias)
 			return v, err
 		}
@@ -1202,6 +1258,154 @@ func nodeToValueChecked(n *yaml.Node, seen map[*yaml.Node]bool, depth int) (any,
 	}
 }
 
+var nativeYAMLNodeType = reflect.TypeFor[yaml.Node]()
+
+func foreignYAMLNodeType(v any) (reflect.Type, bool) {
+	if v == nil {
+		return nil, false
+	}
+	t := reflect.TypeOf(v)
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t == nativeYAMLNodeType {
+		return nil, false
+	}
+	if isForeignYAMLNodeMeta(t.PkgPath(), t.Name(), t.Kind()) {
+		return t, true
+	}
+	return nil, false
+}
+
+func isForeignYAMLNodeMeta(pkgPath, name string, kind reflect.Kind) bool {
+	return kind == reflect.Struct && name == "Node" && strings.Contains(pkgPath, "yaml")
+}
+
+// encodeValueToNode converts a Go value into a go.yaml.in/yaml/v3 Node while:
+//   - encoding nested *okf.OrderedMap / okf.OrderedMap values in key order;
+//   - rejecting foreign YAML AST Node types (such as *gopkg.in/yaml.v3.Node,
+//     whether passed directly or returned from MarshalYAML) with a clear error
+//     rather than silently reflect-marshaling their internal struct fields.
+func encodeValueToNode(v any) (*yaml.Node, error) {
+	return encodeValueToNodeDepth(v, 0)
+}
+
+func encodeValueToNodeDepth(v any, depth int) (*yaml.Node, error) {
+	if depth > maxYAMLNestingDepth {
+		return nil, fmt.Errorf("yaml: encoding nesting depth exceeds maximum (%d)", maxYAMLNestingDepth)
+	}
+	if ft, ok := foreignYAMLNodeType(v); ok {
+		return nil, fmt.Errorf("cannot encode foreign YAML AST type %s.%s: use go.yaml.in/yaml/v3 or *okf.OrderedMap", ft.PkgPath(), ft.Name())
+	}
+	switch x := v.(type) {
+	case nil:
+		n := &yaml.Node{}
+		if err := n.Encode(nil); err != nil {
+			return nil, err
+		}
+		return n, nil
+	case *yaml.Node:
+		if x == nil {
+			n := &yaml.Node{}
+			if err := n.Encode(nil); err != nil {
+				return nil, err
+			}
+			return n, nil
+		}
+		return x, nil
+	case *okf.OrderedMap:
+		if x == nil {
+			return &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}, nil
+		}
+		mNode := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		for _, k := range x.Keys() {
+			kv, _ := x.Get(k)
+			valNode, err := encodeValueToNodeDepth(kv, depth+1)
+			if err != nil {
+				return nil, err
+			}
+			mNode.Content = append(mNode.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: k}, valNode)
+		}
+		return mNode, nil
+	case okf.OrderedMap:
+		return encodeValueToNodeDepth(&x, depth)
+	case []any:
+		sNode := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+		for _, elem := range x {
+			en, err := encodeValueToNodeDepth(elem, depth+1)
+			if err != nil {
+				return nil, err
+			}
+			sNode.Content = append(sNode.Content, en)
+		}
+		return sNode, nil
+	case map[string]any:
+		mNode := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		keys := make([]string, 0, len(x))
+		for k := range x {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			valNode, err := encodeValueToNodeDepth(x[k], depth+1)
+			if err != nil {
+				return nil, err
+			}
+			mNode.Content = append(mNode.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: k}, valNode)
+		}
+		return mNode, nil
+	}
+	if m, ok := v.(yaml.Marshaler); ok {
+		mv, err := m.MarshalYAML()
+		if err != nil {
+			return nil, err
+		}
+		if ft, ok := foreignYAMLNodeType(mv); ok {
+			return nil, fmt.Errorf("MarshalYAML returned foreign YAML AST type %s.%s: use go.yaml.in/yaml/v3 or *okf.OrderedMap", ft.PkgPath(), ft.Name())
+		}
+		if n, ok := mv.(*yaml.Node); ok {
+			return n, nil
+		}
+		if mv != nil && reflect.TypeOf(mv) != reflect.TypeOf(v) {
+			return encodeValueToNodeDepth(mv, depth+1)
+		}
+		valNode := &yaml.Node{}
+		if err := valNode.Encode(mv); err != nil {
+			return nil, err
+		}
+		return valNode, nil
+	}
+	// Handle typed slices (e.g. []*okf.OrderedMap or []customMarshaler) whose
+	// elements may need ordered-map encoding or foreign-node checking.
+	rv := reflect.ValueOf(v)
+	if rv.Kind() == reflect.Slice && rv.Type().Elem().Kind() != reflect.Uint8 {
+		elemT := rv.Type().Elem()
+		needsWalk := elemT.Kind() == reflect.Interface ||
+			elemT.Implements(reflect.TypeFor[yaml.Marshaler]()) ||
+			reflect.PointerTo(elemT).Implements(reflect.TypeFor[yaml.Marshaler]()) ||
+			elemT == reflect.TypeFor[*okf.OrderedMap]() ||
+			elemT == reflect.TypeFor[okf.OrderedMap]() ||
+			(elemT.Kind() == reflect.Pointer && elemT.Elem().Name() == "Node" && strings.Contains(elemT.Elem().PkgPath(), "yaml")) ||
+			(elemT.Kind() == reflect.Struct && elemT.Name() == "Node" && strings.Contains(elemT.PkgPath(), "yaml"))
+		if needsWalk {
+			sNode := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+			for i := range rv.Len() {
+				en, err := encodeValueToNodeDepth(rv.Index(i).Interface(), depth+1)
+				if err != nil {
+					return nil, err
+				}
+				sNode.Content = append(sNode.Content, en)
+			}
+			return sNode, nil
+		}
+	}
+	valNode := &yaml.Node{}
+	if err := valNode.Encode(v); err != nil {
+		return nil, err
+	}
+	return valNode, nil
+}
+
 // encodeOrderedMap renders an OrderedMap as a YAML mapping, preserving the
 // top-level key order and using a stable 2-space indent. Nested Go maps are
 // emitted with sorted keys by yaml.v3, which is deterministic; this path is only
@@ -1211,8 +1415,8 @@ func encodeOrderedMap(m *okf.OrderedMap) ([]byte, error) {
 	for _, k := range m.Keys() {
 		v, _ := m.Get(k)
 		keyNode := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: k}
-		valNode := &yaml.Node{}
-		if err := valNode.Encode(v); err != nil {
+		valNode, err := encodeValueToNode(v)
+		if err != nil {
 			return nil, fmt.Errorf("encode frontmatter key %q: %w", k, err)
 		}
 		root.Content = append(root.Content, keyNode, valNode)

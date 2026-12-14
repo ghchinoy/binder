@@ -279,21 +279,23 @@ func TestReservedStructureChecked(t *testing.T) {
 
 	t.Run("broken path fields advise in v0.3 (§6.2, W116)", func(t *testing.T) {
 		dir := writeBundle(t, map[string]string{
-			"index.md": "---\nokf_version: \"0.3\"\n---\n",
-			"a.md":     "---\ntype: Metric\nstatus: deprecated\nsuperseded_by: /missing/new.md\nsources:\n  - id: s1\n    resource: /missing/source.md\n  - id: s2\n    resource: https://example.com/ok\n---\nBody [^s1]\n",
+			"index.md":         "---\nokf_version: \"0.3\"\n---\n",
+			"schemas/keep.txt": "placeholder\n",
+			"a.md":             "---\ntype: Metric\nstatus: deprecated\nresource: /schemas\nsuperseded_by: /missing/new.md\nsources:\n  - id: s1\n    resource: /missing/source.md\n  - id: s2\n    resource: https://example.com/ok\n  - id: s3\n    resource: /schemas\n---\nBody [^s1] [^s3]\n",
 		})
 		res, err := validate.Bundle(dir, native.New(), "")
 		if err != nil {
 			t.Fatal(err)
 		}
 		if !res.Conformant() || len(res.Advisories()) != 2 {
-			t.Errorf("broken path fields: conformant=%v advisories=%v, want conformant + 2 advisories", res.Conformant(), res.Advisories())
+			t.Errorf("broken path fields: conformant=%v advisories=%v, want conformant + 2 advisories (directory resource must pass)", res.Conformant(), res.Advisories())
 		}
 	})
 
-	t.Run("structured codes & line numbers (E007, E005, W118, W108)", func(t *testing.T) {
+	t.Run("structured codes & line numbers (E002, E007, E005, W118, W108)", func(t *testing.T) {
 		dir := writeBundle(t, map[string]string{
 			"index.md": "---\nokf_version: \"0.3\"\n---\n",
+			"bad.md":   "---\ntype: Note\ntitle: Unquoted: Colon\n---\n\nBody\n",
 			"dup.md":   "---\ntype: Note\ntitle: A\ntitle: B\n---\n\nBody\n",
 			"log.md":   "# Log\n\n## 2026-08-01\n- First\n\n## 2026-09-01\n- Out of order\n\n## March 2026\n- Bad date\n",
 			"fn.md":    "---\ntype: Metric\n---\n\nLine 1\nLine 2 [^missing]\n",
@@ -305,6 +307,9 @@ func TestReservedStructureChecked(t *testing.T) {
 		byCode := map[string]int{}
 		for _, f := range res.Findings {
 			byCode[f.Code] = f.Line
+		}
+		if byCode["E002"] != 3 {
+			t.Errorf("E002 line = %d, want 3 (1-based file line); findings = %+v", byCode["E002"], res.Findings)
 		}
 		if byCode["E007"] != 4 {
 			t.Errorf("E007 line = %d, want 4; findings = %+v", byCode["E007"], res.Findings)
@@ -361,7 +366,7 @@ func TestReservedStructureChecked(t *testing.T) {
 		}
 	})
 
-	t.Run("superseded_by cycles and chained deprecations (§5.4, W123)", func(t *testing.T) {
+	t.Run("superseded_by cycles and valid multi-hop chains (§5.4, W123)", func(t *testing.T) {
 		dir := writeBundle(t, map[string]string{
 			"index.md": "---\nokf_version: \"0.3\"\n---\n",
 			"v1.md":    "---\ntype: Metric\nstatus: deprecated\nsuperseded_by: /v2.md\n---\n# v1\n",
@@ -369,6 +374,7 @@ func TestReservedStructureChecked(t *testing.T) {
 			"v3.md":    "---\ntype: Metric\nstatus: stable\n---\n# v3\n",
 			"a.md":     "---\ntype: Metric\nstatus: deprecated\nsuperseded_by: /b.md\n---\n# a\n",
 			"b.md":     "---\ntype: Metric\nstatus: deprecated\nsuperseded_by: /a.md\n---\n# b\n",
+			"stray.md": "---\ntype: Metric\nstatus: stable\nsuperseded_by: /v3.md\n---\n# stray\n",
 		})
 		res, err := validate.Bundle(dir, native.New(), "")
 		if err != nil {
@@ -377,17 +383,23 @@ func TestReservedStructureChecked(t *testing.T) {
 		if !res.Conformant() {
 			t.Fatalf("superseded_by cycles/chains must be advisories, got errors: %+v", res.Errors())
 		}
-		var hasChain, hasCycle bool
+		var hasChainWarn, hasCycle, hasStray bool
 		for _, f := range res.Advisories() {
-			if f.Code == "W123" && f.ConceptID == "v1" && strings.Contains(f.Message, "v3") {
-				hasChain = true
+			if f.Code == "W123" && f.ConceptID == "v1" {
+				hasChainWarn = true
 			}
 			if f.Code == "W123" && (f.ConceptID == "a" || f.ConceptID == "b") && strings.Contains(f.Message, "cycle") {
 				hasCycle = true
 			}
+			if f.Code == "W123" && f.ConceptID == "stray" && strings.Contains(f.Message, "not 'deprecated'") {
+				hasStray = true
+			}
 		}
-		if !hasChain || !hasCycle {
-			t.Errorf("expected W123 chain and cycle advisories; got %+v", res.Advisories())
+		if hasChainWarn {
+			t.Errorf("valid multi-hop deprecation chain v1->v2->v3 should not emit W123; got %+v", res.Advisories())
+		}
+		if !hasCycle || !hasStray {
+			t.Errorf("expected W123 cycle and non-deprecated advisories; got %+v", res.Advisories())
 		}
 	})
 }

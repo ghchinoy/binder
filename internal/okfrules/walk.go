@@ -52,9 +52,6 @@ func WalkMarkdownFilesInRoot(r *os.Root) (files []string, skippedSymlinks []stri
 			info, serr := r.Stat(p)
 			if serr != nil {
 				skippedSymlinks = append(skippedSymlinks, p)
-				if d.IsDir() {
-					return fs.SkipDir
-				}
 				return nil
 			}
 			if info.IsDir() {

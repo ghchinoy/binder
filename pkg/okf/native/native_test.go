@@ -3,8 +3,11 @@ package native
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 
 	"github.com/ghchinoy/binder/internal/okfrules"
 	"github.com/ghchinoy/binder/pkg/okf"
@@ -196,6 +199,78 @@ func TestParseDuplicateKeysAndNestingDepth(t *testing.T) {
 	okNested := "---\ntype: Note\nmeta:\n  a:\n    b:\n      c:\n        d: ok\n---\n\n# Doc\n"
 	if _, err := c.ParseConcept("ok.md", []byte(okNested)); err != nil {
 		t.Fatalf("reasonable nested YAML should succeed, got: %v", err)
+	}
+
+	// Non-cyclic exponential alias DAG ("billion laughs") must be rejected by
+	// maxYAMLExpandedNodes even when well under maxYAMLNestingDepth.
+	aliasBomb := "---\ntype: Note\n" +
+		"a: &a [1, 2, 3, 4]\n" +
+		"b: &b [*a, *a, *a, *a]\n" +
+		"c: &c [*b, *b, *b, *b]\n" +
+		"d: &d [*c, *c, *c, *c]\n" +
+		"e: &e [*d, *d, *d, *d]\n" +
+		"f: &f [*e, *e, *e, *e]\n" +
+		"g: &g [*f, *f, *f, *f]\n" +
+		"h: &h [*g, *g, *g, *g]\n" +
+		"i: [*h, *h, *h, *h]\n" +
+		"---\n\n# Doc\n"
+	if _, err := c.ParseConcept("bomb.md", []byte(aliasBomb)); err == nil {
+		t.Fatal("exponential YAML alias bomb should fail ParseConcept")
+	} else if !strings.Contains(err.Error(), "expanded node count") {
+		t.Errorf("alias bomb error = %q, want substring 'expanded node count'", err.Error())
+	}
+
+	// Non-scalar mapping keys must be rejected cleanly instead of colliding on "".
+	nonScalarKey := "---\ntype: Note\n[a, b]: 1\n---\n\n# Doc\n"
+	if _, err := c.ParseConcept("nonscalar.md", []byte(nonScalarKey)); err == nil {
+		t.Fatal("non-scalar mapping key should fail ParseConcept")
+	} else if !strings.Contains(err.Error(), "non-scalar mapping key") {
+		t.Errorf("non-scalar key error = %q, want substring 'non-scalar mapping key'", err.Error())
+	}
+}
+
+func TestSerializeNestedOrderedMapAndForeignNodeGuard(t *testing.T) {
+	c := New()
+	nested := okfrules.NewOrderedMap()
+	nested.Set("zeta", "last-alpha-first-order")
+	nested.Set("alpha", "first-alpha-second-order")
+
+	item := okfrules.NewOrderedMap()
+	item.Set("type", "exactMatch")
+	item.Set("target", "/soc/15-1252.md")
+	item.Set("props", nested)
+
+	fm := okfrules.NewOrderedMap()
+	fm.Set("type", "Note")
+	fm.Set("relations", []any{item})
+
+	con := &okf.Concept{ID: "ord", RelPath: "ord.md", Type: "Note", Frontmatter: fm, Body: "Body\n"}
+	out, err := c.Serialize(con)
+	if err != nil {
+		t.Fatalf("Serialize nested OrderedMap: %v", err)
+	}
+	got := string(out)
+	zIdx := strings.Index(got, "zeta:")
+	aIdx := strings.Index(got, "alpha:")
+	if zIdx < 0 || aIdx < 0 || zIdx > aIdx {
+		t.Errorf("nested OrderedMap key order not preserved:\n%s", got)
+	}
+	tIdx := strings.Index(got, "type: exactMatch")
+	tgtIdx := strings.Index(got, "target: /soc/15-1252.md")
+	pIdx := strings.Index(got, "props:")
+	if tIdx < 0 || tgtIdx < 0 || pIdx < 0 || !(tIdx < tgtIdx && tgtIdx < pIdx) {
+		t.Errorf("list-item OrderedMap key order not preserved:\n%s", got)
+	}
+
+	// Native *go.yaml.in/yaml/v3.Node must NOT be flagged as foreign.
+	if _, foreign := foreignYAMLNodeType(&yaml.Node{Kind: yaml.ScalarNode, Value: "ok"}); foreign {
+		t.Error("native *yaml.Node should not be flagged as foreign")
+	}
+	// Foreign yaml.Node package paths (both upstream and google3) must be detected.
+	for _, pkg := range []string{"gopkg.in/yaml.v3", "google3/third_party/golang/gopkg_in/yaml/v3/yaml"} {
+		if !isForeignYAMLNodeMeta(pkg, "Node", reflect.Struct) {
+			t.Errorf("expected foreign YAML Node detection for pkg %q", pkg)
+		}
 	}
 }
 

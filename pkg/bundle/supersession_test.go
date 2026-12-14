@@ -19,6 +19,9 @@ func TestResolveSupersessionChainsAndCycles(t *testing.T) {
 	write(t, root, "metrics/cyc-b.md", "---\ntype: Metric\nstatus: deprecated\nsuperseded_by: /metrics/cyc-a.md\n---\n# B\n")
 	write(t, root, "metrics/self.md", "---\ntype: Metric\nstatus: deprecated\nsuperseded_by: /metrics/self.md\n---\n# Self\n")
 	write(t, root, "metrics/broken.md", "---\ntype: Metric\nstatus: deprecated\nsuperseded_by: /metrics/nope.md\n---\n# Broken\n")
+	// Non-deprecated concept with stray superseded_by must NOT start or continue a chain (§5.4).
+	write(t, root, "metrics/stray-stable.md", "---\ntype: Metric\nstatus: stable\nsuperseded_by: /metrics/v3.md\n---\n# Stray\n")
+	write(t, root, "metrics/points-to-stray.md", "---\ntype: Metric\nstatus: deprecated\nsuperseded_by: /metrics/stray-stable.md\n---\n# PointsToStray\n")
 
 	b, err := bundle.Load(root, native.New())
 	if err != nil {
@@ -40,6 +43,17 @@ func TestResolveSupersessionChainsAndCycles(t *testing.T) {
 		t.Error("active concept metrics/v3 should not have a supersession chain")
 	}
 
+	// Non-deprecated concept with stray superseded_by is ignored (§5.4).
+	if _, ok := bundle.ResolveSupersession(b, "metrics/stray-stable"); ok {
+		t.Error("non-deprecated concept metrics/stray-stable must not start a supersession chain")
+	}
+	// A deprecated concept pointing to a non-deprecated concept stops at that
+	// non-deprecated target even if the target carries a stray superseded_by.
+	pts, ok := bundle.ResolveSupersession(b, "metrics/points-to-stray")
+	if !ok || !reflect.DeepEqual(pts.Chain, []string{"metrics/stray-stable"}) || pts.Terminal != "metrics/stray-stable" {
+		t.Errorf("points-to-stray = %+v, want terminal=metrics/stray-stable", pts)
+	}
+
 	// 2-node cycle detected cleanly without infinite loop.
 	cyc, ok := bundle.ResolveSupersession(b, "metrics/cyc-a")
 	if !ok || !cyc.Cycle || cyc.Terminal != "" {
@@ -58,10 +72,10 @@ func TestResolveSupersessionChainsAndCycles(t *testing.T) {
 		t.Errorf("broken = %+v, want Broken=true Terminal=\"\"", brk)
 	}
 
-	// SupersessionChains returns all 6 superseded concepts in deterministic Start order.
+	// SupersessionChains returns all 7 deprecated superseded concepts in deterministic Start order.
 	all := bundle.SupersessionChains(b)
-	if len(all) != 6 {
-		t.Fatalf("SupersessionChains len = %d, want 6: %+v", len(all), all)
+	if len(all) != 7 {
+		t.Fatalf("SupersessionChains len = %d, want 7: %+v", len(all), all)
 	}
 	for i := 1; i < len(all); i++ {
 		if all[i-1].Start >= all[i].Start {

@@ -212,24 +212,17 @@ func Bundle(root string, codec okf.Codec, spec okf.SpecVersion) (*Result, error)
 		result.Findings = append(result.Findings, validatePathFields(bundleRoot, c, !v03Mode)...)
 	}
 
-	// Cross-concept §5.4 superseded_by cycle & chained-deprecation checks.
+	// Cross-concept §5.4 superseded_by cycle checks. Multi-hop deprecation
+	// chains (v1 -> v2 -> v3) are valid per OKF v0.3 §5.4 and resolved via
+	// bundle.ResolveSupersession; only cycles cannot reach a replacement.
 	for _, ch := range bundle.SupersessionChainsFromConcepts(validConcepts, !v03Mode) {
-		switch {
-		case ch.Cycle:
+		if ch.Cycle {
 			result.Findings = append(result.Findings, okfrules.Finding{
 				ConceptID: ch.Start,
 				Severity:  okfrules.SeverityAdvisory,
 				Code:      "W123",
 				Line:      1,
 				Message:   fmt.Sprintf("superseded_by forms a cycle: %s -> %s (spec §5.4)", ch.Start, strings.Join(ch.Chain, " -> ")),
-			})
-		case len(ch.Chain) > 1 && !ch.Broken:
-			result.Findings = append(result.Findings, okfrules.Finding{
-				ConceptID: ch.Start,
-				Severity:  okfrules.SeverityAdvisory,
-				Code:      "W123",
-				Line:      1,
-				Message:   fmt.Sprintf("superseded_by points to another superseded concept (%s -> %s); point directly to %s (spec §5.4)", ch.Start, strings.Join(ch.Chain, " -> "), ch.Terminal),
 			})
 		}
 	}
@@ -271,6 +264,13 @@ func classifyParseError(err error) (code string, line int) {
 	if m := parseLineRE.FindStringSubmatch(msg); len(m) == 2 {
 		if n, convErr := strconv.Atoi(m[1]); convErr == nil && n > 0 {
 			line = n
+			// go.yaml.in/yaml/v3 reports "yaml: line N:" relative to the
+			// frontmatter slice (which starts on line 2, after opening "---").
+			// native.go's own errors ("duplicate key", "non-scalar mapping key")
+			// already add +1 when formatting "(line N)".
+			if strings.Contains(msg, "yaml: line ") {
+				line = n + 1
+			}
 		}
 	}
 	return code, line
@@ -303,7 +303,7 @@ func validateReservedFile(bundleRoot *os.Root, rel string, raw []byte, codec okf
 				} else if c != nil && c.Frontmatter != nil {
 					if rawLic, ok := c.Frontmatter.Get("license"); ok && rawLic != nil {
 						lic := strings.TrimSpace(okfrules.AsString(rawLic))
-						if lic != "" && !spdxExprRE.MatchString(lic) && !pathFieldResolves(bundleRoot, rel, lic, false) {
+						if lic != "" && !spdxExprRE.MatchString(lic) && !pathFieldResolves(bundleRoot, rel, lic, false, true) {
 							out = append(out, okfrules.Finding{
 								ConceptID: rel,
 								Severity:  okfrules.SeverityAdvisory,
@@ -391,7 +391,7 @@ func validatePathFields(bundleRoot *os.Root, c *okf.Concept, allowV02Fallback bo
 		return nil
 	}
 	var out []okfrules.Finding
-	check := func(field, raw string) {
+	check := func(field, raw string, requireFile bool) {
 		val := strings.TrimSpace(raw)
 		if val == "" || strings.HasPrefix(val, "#") {
 			return
@@ -410,7 +410,7 @@ func validatePathFields(bundleRoot *os.Root, c *okf.Concept, allowV02Fallback bo
 			}
 			return
 		}
-		if !pathFieldResolves(bundleRoot, c.RelPath, val, allowV02Fallback) {
+		if !pathFieldResolves(bundleRoot, c.RelPath, val, allowV02Fallback, requireFile) {
 			out = append(out, okfrules.Finding{
 				ConceptID: c.ID,
 				Severity:  okfrules.SeverityAdvisory,
@@ -421,21 +421,30 @@ func validatePathFields(bundleRoot *os.Root, c *okf.Concept, allowV02Fallback bo
 		}
 	}
 
-	for _, k := range []string{"resource", "superseded_by", "computation"} {
-		if v, ok := c.Frontmatter.Get(k); ok && v != nil {
-			check(k, okfrules.AsString(v))
+	// §6.2 permits directory targets for resource fields; §5.4 superseded_by
+	// and §10.3 computation must resolve to files.
+	for _, specField := range []struct {
+		key         string
+		requireFile bool
+	}{
+		{"resource", false},
+		{"superseded_by", true},
+		{"computation", true},
+	} {
+		if v, ok := c.Frontmatter.Get(specField.key); ok && v != nil {
+			check(specField.key, okfrules.AsString(v), specField.requireFile)
 		}
 	}
 	for i, s := range c.Trust.Sources {
-		check(fmt.Sprintf("sources[%d].resource", i), s.Resource)
+		check(fmt.Sprintf("sources[%d].resource", i), s.Resource, false)
 	}
 	for _, k := range []string{"executor", "attester"} {
 		if v, ok := c.Frontmatter.Get(k); ok && v != nil {
 			if m, ok := v.(map[string]any); ok {
-				check(k+".resource", okfrules.AsString(m["resource"]))
+				check(k+".resource", okfrules.AsString(m["resource"]), false)
 			} else if om, ok := v.(*okf.OrderedMap); ok {
 				if rv, rok := om.Get("resource"); rok {
-					check(k+".resource", okfrules.AsString(rv))
+					check(k+".resource", okfrules.AsString(rv), false)
 				}
 			}
 		}
@@ -443,7 +452,7 @@ func validatePathFields(bundleRoot *os.Root, c *okf.Concept, allowV02Fallback bo
 	return out
 }
 
-func pathFieldResolves(bundleRoot *os.Root, declRel, target string, allowV02Fallback bool) bool {
+func pathFieldResolves(bundleRoot *os.Root, declRel, target string, allowV02Fallback, requireFile bool) bool {
 	t := target
 	if idx := strings.IndexByte(t, '#'); idx >= 0 {
 		t = t[:idx]
@@ -463,7 +472,10 @@ func pathFieldResolves(bundleRoot *os.Root, declRel, target string, allowV02Fall
 		if err != nil {
 			return false
 		}
-		return !info.IsDir()
+		if requireFile {
+			return !info.IsDir()
+		}
+		return true
 	}
 
 	if strings.HasPrefix(t, "/") {
