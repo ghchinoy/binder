@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.11.1](https://github.com/ghchinoy/binder/compare/v0.11.0...v0.11.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **okf:** harden YAML alias expansion, gate supersession on deprecated status, and align validator codes ([b2df280](https://github.com/ghchinoy/binder/commit/b2df2803787c383ed92c97ce2bff92d5ec990d11))
+
+
+### Build System
+
+* bump the go-dependencies group across 1 directory with 3 updates ([#269](https://github.com/ghchinoy/binder/issues/269)) ([6ae8f63](https://github.com/ghchinoy/binder/commit/6ae8f6322e4e026a94fba222ae477390b3a944a4))
+* **deps:** override css-what &gt;= 8.1.0 to resolve Dependabot alerts [#61](https://github.com/ghchinoy/binder/issues/61)-[#63](https://github.com/ghchinoy/binder/issues/63) ([8a77bf5](https://github.com/ghchinoy/binder/commit/8a77bf53e3c3e222af5c7e4ad8e17f3deb25724c))
+
+
+### Continuous Integration
+
+* bump the github-actions group across 1 directory with 2 updates ([#271](https://github.com/ghchinoy/binder/issues/271)) ([892f340](https://github.com/ghchinoy/binder/commit/892f340b12a43952956f49961d5173decb287b03))
+
+
+### Documentation
+
+* refresh transcript version literals for v0.11.0 ([baf023a](https://github.com/ghchinoy/binder/commit/baf023ad720c7be0bfa9b0a47b1584743dfabbba))
+
 ## [0.11.0](https://github.com/ghchinoy/binder/compare/v0.10.0...v0.11.0) (2026-12-12)
 
 
