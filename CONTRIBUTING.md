@@ -22,7 +22,7 @@ make check        # gate: gofmt + go vet + actionlint + go test ./...
 make actionlint   # just the GitHub Actions workflow lint
 ```
 
-Requires **Go 1.26.1+** (the floor declared in `go.mod`). Dependency pinning and
+Requires **Go 1.27.5+** (the floor declared in `go.mod`). Dependency pinning and
 the module-proxy requirement are described under
 [Reproducible build invariants](docs/RELEASING.md#reproducible-build-invariants).
 `make check` also lints every file under `.github/workflows/` with

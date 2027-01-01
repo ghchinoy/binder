@@ -5,7 +5,7 @@ conformant [Open Knowledge Format (OKF) v0.3](https://github.com/open-knowledge-
 (and v0.2) bundle and validates OKF bundles against the spec's conformance rules.
 
 ![license](https://img.shields.io/badge/license-Apache--2.0-blue)
-![go](https://img.shields.io/badge/go-1.26.1+-00ADD8)
+![go](https://img.shields.io/badge/go-1.27.5+-00ADD8)
 
 `binder` turns an existing Markdown repository into an attested, graph-navigable
 OKF v0.3 knowledge bundle. It extracts relationship signals (wikilinks, anchor
@@ -154,7 +154,7 @@ docs directory, no sample corpus. Cosign signatures and SBOMs are **not**
 published yet, so `checksums.txt` is the integrity artifact today; see
 [what is deferred, and why](docs/RELEASING.md#deferred-phase-4).
 
-**Go toolchain** (requires Go 1.26.1+, the floor declared in `go.mod`):
+**Go toolchain** (requires Go 1.27.5+, the floor declared in `go.mod`):
 
 ```bash
 go install github.com/ghchinoy/binder@latest
@@ -168,7 +168,7 @@ download: `binder --version` prints `binder/<version>`, no leading `v`.
 > release `.zip` above.
 
 **From source (local development).** Clone the repository and build or run the
-test suite with Go 1.26.1+:
+test suite with Go 1.27.5+:
 
 ```bash
 git clone https://github.com/ghchinoy/binder.git

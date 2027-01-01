@@ -18,7 +18,7 @@ Install binder with Homebrew:
 brew install ghchinoy/tap/binder
 ```
 
-…or build it from source (requires Go 1.26.1+, the floor declared in `go.mod`):
+…or build it from source (requires Go 1.27.5+, the floor declared in `go.mod`):
 
 ```bash
 git clone https://github.com/ghchinoy/binder.git

@@ -15,7 +15,7 @@ OKF_PKG := github.com/okfcli/okf/cmd/okf@$(OKF_VER)
 # neither go.mod nor go.sum: the `gomod` ecosystem cannot see it, and the
 # `github-actions` ecosystem reads `uses:` references, not tool invocations. A Go
 # 1.24+ `tool` directive would put it under go.sum and in Dependabot's view (this
-# repo declares go 1.26.1, so that is available).
+# repo declares go 1.27.5, so that is available).
 #
 # Adding the `gomod` ecosystem while leaving this pin as it is would be the WORST
 # available state rather than a partial improvement: everything else bumped on a
