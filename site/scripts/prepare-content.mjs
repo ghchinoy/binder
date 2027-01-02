@@ -81,6 +81,7 @@ const pages = [
   { src: "README.md", out: "agent/plugin.md", slug: "agent/plugin", title: "okf-convert plugin & skill", section: "Agent Skill / Plugin" },
 
   // ── Project ───────────────────────────────────────────────────────────────
+  { src: "docs/vision.md", out: "project/vision.md", slug: "project/vision", title: "Vision & design principles" },
   { src: "docs/RELEASING.md", out: "project/releasing.md", slug: "project/releasing", title: "Releasing" },
   { src: "CONTRIBUTING.md", out: "project/contributing.md", slug: "project/contributing", title: "Contributing" },
 ];
@@ -112,6 +113,7 @@ const SLUG_BY_BASENAME = {
   "user_guide.md": `${BASE}/reference/user-guide/`,
   "tutorial.md": `${BASE}/tutorial/`,
   "lpg-inmemory-primer.md": `${BASE}/concepts/lpg-primer/`,
+  "vision.md": `${BASE}/project/vision/`,
   "RELEASING.md": `${BASE}/project/releasing/`,
   "CONTRIBUTING.md": `${BASE}/project/contributing/`,
   "concepts/byte-faithful.md": `${BASE}/concepts/byte-faithfulness/`,

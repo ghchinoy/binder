@@ -208,19 +208,25 @@ goreleaser release --snapshot --clean   # build all targets, no publish
 
 ## Differential-validation exit gate
 
-`make check` (gofmt + `go vet` + `go test ./...`) is the toolchain-only gate. The
-project's **full** exit gate additionally cross-checks binder's own verdicts
-against the vendor-neutral [`okfcli/okf`](https://github.com/okfcli/okf)
-validator (v0.5.0) in both directions:
+`make check` (gofmt + `go vet` + `actionlint` + `go test ./...`) is the
+toolchain-only gate. The project's **full** exit gate additionally cross-checks
+binder's own verdicts against the vendor-neutral
+[`okfcli/okf`](https://github.com/okfcli/okf) validator (pinned in `Makefile`
+and `scripts/upstream-okf.json`, currently `v0.7.0`) in both directions:
 
 ```sh
-make okf-install  # go install github.com/okfcli/okf/cmd/okf@v0.5.0
+make okf-install  # go install github.com/okfcli/okf/cmd/okf@v0.7.0
 make gate         # local checks + external differential validation
 ```
 
 `make gate` runs `scripts/interop.sh`, which compares binder's and `okf`'s
 verdicts in both directions and fails on any unexpected disagreement. It is a
 maintainer/CI gate: installing or running binder never requires `okf`.
+
+Upstream drift is tracked automatically by `.github/workflows/upstream-okf-watch.yml`,
+which runs weekly against `scripts/upstream-okf.json` (comparing both the OKF
+`SPEC.md` SHA-256 and `okfcli/okf` releases) and opens or updates a tracking
+issue without blocking PRs.
 
 ## Deferred (Phase 4)
 

@@ -1,7 +1,9 @@
 # Contributing to binder
 
 Pull requests are welcome. For major changes, please open an issue first to
-discuss what you'd like to change. Make sure `make check` passes and add tests
+discuss what you'd like to change and check
+[Vision & design principles](docs/vision.md) for the project's invariants,
+non-goals, and change checklist. Make sure `make check` passes and add tests
 for new behavior.
 
 *Using* binder is documented in the [README](README.md), the

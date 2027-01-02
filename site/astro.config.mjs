@@ -92,6 +92,7 @@ export default defineConfig({
         {
           label: "Project",
           items: [
+            { label: "Vision & design principles", slug: "project/vision" },
             { label: "Releasing", slug: "project/releasing" },
             { label: "Contributing", slug: "project/contributing" },
           ],

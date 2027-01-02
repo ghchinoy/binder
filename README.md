@@ -539,10 +539,11 @@ that surface was sequenced.
 ## Contributing
 
 Pull requests are welcome. For larger changes, please open an issue first to
-discuss the design. [CONTRIBUTING.md](CONTRIBUTING.md) covers how to build
-binder from a clone, run `make check`, and how the shipped surface was
-sequenced; the release process and the project's full exit gate are in
-[docs/RELEASING.md](docs/RELEASING.md).
+discuss the design and review [docs/vision.md](docs/vision.md) for the
+project's core invariants and non-goals. [CONTRIBUTING.md](CONTRIBUTING.md)
+covers how to build binder from a clone, run `make check`, and how the shipped
+surface was sequenced; the release process and the project's full exit gate are
+in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## License
 
